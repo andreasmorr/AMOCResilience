@@ -1,4 +1,4 @@
-"""Check CLIMBER-X synthesis provenance, branch labels, and displayed units."""
+"""Check synthesis provenance, branch labels, displayed curves, and units."""
 import hashlib
 import importlib.util
 import json
@@ -59,6 +59,15 @@ class ClimberSynthesisTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "hash mismatch"):
             synthesis.load_climberx()
 
+    def test_incomplete_horizon_rejected(self):
+        path = self.bundle / "analysis_metadata.json"
+        metadata = json.loads(path.read_text())
+        metadata.update(strict_common_horizon_years=4700, n_censored_grid=2,
+                        provisional_co2_ppm=[360, 570])
+        path.write_text(json.dumps(metadata))
+        with self.assertRaisesRegex(ValueError, "fully observed"):
+            synthesis.load_climberx()
+
     def test_wrong_branch_label_rejected_even_with_matching_hash(self):
         frame = pd.read_csv(self.csv)
         frame.loc[frame.co2_ppm.eq(330) & frame.measure.eq("basin_volume"), "attractor"] = "strong"
@@ -77,6 +86,65 @@ class ClimberSynthesisTests(unittest.TestCase):
                           for segment in collection.get_segments()])
         plotted = sorted(x for line in axis.lines for x in line.get_xdata())
         self.assertEqual(plotted, sorted(float(co2) for co2 in synthesis.CLIMBERX_LEVELS))
+
+
+class BoxBranchLabelTests(unittest.TestCase):
+    def test_corrected_off_label_preserves_all_displayed_curves(self):
+        frame = synthesis.load_box_model()
+        terminal = frame.measure.eq("amoc_strength_sv") & frame.co2_ppm.eq(910)
+        self.assertEqual(frame.loc[terminal, "attractor"].tolist(), ["off"])
+        original_plot = synthesis._plot_panel
+        checked = []
+        figures = []
+        self.addCleanup(lambda: [plt.close(fig) for fig in figures])
+
+        class PanelsChecked(Exception):
+            pass
+
+        def check_panel(axis, *args, **kwargs):
+            if axis.figure not in figures:
+                figures.append(axis.figure)
+            original_plot(axis, *args, **kwargs)
+
+            # Reconstruct the old label/truncation combination only in memory.
+            # Compare actual panel data, including every other model and measure.
+            legacy_args = list(args)
+            legacy_kwargs = dict(kwargs)
+            if args[0] == "amoc_strength_sv":
+                legacy = args[6].copy()
+                legacy.loc[legacy.measure.eq("amoc_strength_sv")
+                           & legacy.co2_ppm.eq(910), "attractor"] = "on"
+                legacy_args[6] = legacy
+                legacy_kwargs["box_drop_n"] = 1
+                box_line = next(line for line in axis.lines
+                                if line.get_label() == "3-box model")
+                self.assertEqual(box_line.get_xdata()[-1], 903)
+                self.assertNotIn(910, box_line.get_xdata())
+                self.assertTrue(np.all(box_line.get_ydata() > 0))
+
+            legacy_figure, legacy_axis = plt.subplots()
+            figures.append(legacy_figure)
+            original_plot(legacy_axis, *legacy_args, **legacy_kwargs)
+            self.assertEqual(len(axis.lines), len(legacy_axis.lines))
+            for actual, previous in zip(axis.lines, legacy_axis.lines):
+                np.testing.assert_array_equal(actual.get_xydata(), previous.get_xydata())
+                self.assertEqual(actual.get_label(), previous.get_label())
+                self.assertEqual(actual.get_linestyle(), previous.get_linestyle())
+            self.assertEqual(len(axis.collections), len(legacy_axis.collections))
+            for actual, previous in zip(axis.collections, legacy_axis.collections):
+                np.testing.assert_array_equal(actual.get_offsets(), previous.get_offsets())
+            checked.append(args[0])
+            if len(checked) == 2 + len(synthesis.PANELS):
+                # Exercise main's panel options without rendering or publishing files.
+                raise PanelsChecked
+
+        with patch.object(synthesis, "_plot_panel", side_effect=check_panel), \
+                patch.object(plt.Figure, "savefig", side_effect=AssertionError("No figure output expected")), \
+                patch.object(sys, "argv", ["synthesis_figure.py", "--umbrella", str(UMBRELLA)]):
+            with self.assertRaises(PanelsChecked):
+                synthesis.main()
+        self.assertEqual(checked, ["amoc_strength_sv", "salinity_gradient"]
+                         + [panel[0] for panel in synthesis.PANELS])
 
 
 if __name__ == "__main__":

@@ -25,8 +25,8 @@ Reads:
         Paper values use the shared plotting-unit conversions; native values
         and assumptions are retained in the export and its provenance JSON.
 
-    AMOCClimberX/results/deep_readout/resilience_nominal5000_20261127/resilience_metrics.csv
-        All 15 deep-box levels at a nominal 5000-year horizon, with analysis
+    AMOCClimberX/results/deep_readout/resilience_final5000_20261128/resilience_metrics.csv
+        All 15 deep-box levels at an observed 5000-year horizon, with analysis
         provenance.
 
 Outputs: plots/synthesis_figure.png, .pdf and .json
@@ -61,22 +61,32 @@ sys.path.insert(0, str(UMBRELLA))
 
 from paper_figures import publish_paper_figure
 from amoc_plot_style import (
-    COL_ON,
+    COL_BOX,
     COL_BOUS, COL_CLIMBERX, COL_PLASIM,
     apply_style, add_panel_label,
 )
 
 FIGURE_WIDTH = 6.30   # inches (single-column \textwidth: A4, 2.5 cm margins)
 
-# All basin fractions refer to the same +/-2 psu square in two coordinates.
+# All basin fractions refer to the same +/-2 g/kg square in two coordinates.
 BASIN_SAMPLE_HALF_WIDTH_PSU = 2.0
 BASIN_SAMPLE_AREA_PSU2 = (2 * BASIN_SAMPLE_HALF_WIDTH_PSU) ** 2
 
 BOX_CSV        = UMBRELLA / "AMOCBox"        / "data" / "paper" / "resilience_vs_co2_boxmodel.csv"
+# The same 3-box sweep (same attractors and seeded initial conditions) with a
+# 5000-year instead of a 100 000-year convergence cutoff, from
+# AMOCBox/scripts/amoc3box_finite_horizon_resilience.jl; dashed lines in (d)-(f)
+# (in (d) identical to the solid line over the displayed range).
+BOX_FINITE_HORIZON_YEARS = 5000
+BOX_FINITE_CSV = (UMBRELLA / "AMOCBox" / "data" / "paper"
+                  / f"resilience_vs_co2_boxmodel_T{BOX_FINITE_HORIZON_YEARS}.csv")
+BOX_FINITE_MEASURES = {"mean_convergence_time", "basin_stability", "minimal_critical_shock_magnitude"}
+BOX_FINITE_LABEL = f"3-box model, {BOX_FINITE_HORIZON_YEARS}-yr horizon"
+LS_BOX_FINITE = (0, (4.0, 2.0))
 PLASIM_CSV     = UMBRELLA / "AMOCPlaSim"    / "data" / "results" / "resilience_metrics.csv"
 BOUSSINESQ_CSV = UMBRELLA / "AMOCBoussinesq" / "data" / "paper" / "resilience_vs_gamma_boussinesq.csv"
 CLIMBERX_CSV = (UMBRELLA / "AMOCClimberX" / "results" / "deep_readout"
-               / "resilience_nominal5000_20261127" / "resilience_metrics.csv")
+               / "resilience_final5000_20261128" / "resilience_metrics.csv")
 CLIMBERX_LEVELS = (285, 300, 315, 330, 345, 360, 385, 400, 430, 460, 490, 510, 540, 570, 600)
 
 # Maximum parameter values; rows beyond these are excluded (None = no cutoff)
@@ -145,7 +155,7 @@ PANELS = [
         "basin_volume",
         "basin_volume",
         None,
-        r"Basin volume (psu$^2$)",
+        r"Basin volume ((g/kg)$^2$)",
         "Basin volume",
     ),
     (
@@ -153,7 +163,7 @@ PANELS = [
         "min_critical_shock",
         "min_critical_shock",
         "mean_edge_dist",
-        "Minimal critical shock (psu)",
+        "Minimal critical shock (g/kg)",
         "Critical shock",
     ),
 ]
@@ -162,13 +172,13 @@ PANELS = [
 # Load data
 # ---------------------------------------------------------------------------
 
-def load_box_model() -> pd.DataFrame | None:
-    if not BOX_CSV.exists():
-        print(f"[box model] CSV not found: {BOX_CSV}")
+def load_box_model(path: Path = BOX_CSV) -> pd.DataFrame | None:
+    if not path.exists():
+        print(f"[box model] CSV not found: {path}")
         print("  Run amoc3box_co2_continuation.jl first.")
         return None
-    df = pd.read_csv(BOX_CSV)
-    # One internal box-model salinity unit is 10 psu (AMOCBox/PAPERINFO.md).
+    df = pd.read_csv(path)
+    # One internal box-model salinity unit is 10 g/kg (AMOCBox/PAPERINFO.md).
     shock = df["measure"] == "minimal_critical_shock_magnitude"
     df.loc[shock, "value"] *= 10.0
     df.loc[df["measure"] == "basin_stability", "value"] *= BASIN_SAMPLE_AREA_PSU2
@@ -180,6 +190,19 @@ def load_box_model() -> pd.DataFrame | None:
         df = df[df["gamma"] >= BOX_MIN_GAMMA]
     if BOX_MAX_GAMMA is not None and "gamma" in df.columns:
         df = df[df["gamma"] <= BOX_MAX_GAMMA]
+    return df
+
+
+def load_box_model_finite_horizon() -> pd.DataFrame:
+    """3-box measures with the 5000-year cutoff, in the same display units."""
+    if not BOX_FINITE_CSV.exists():
+        raise FileNotFoundError(
+            f"{BOX_FINITE_CSV} not found. Run, from AMOCBox: julia --project "
+            "scripts/amoc3box_finite_horizon_resilience.jl")
+    df = load_box_model(BOX_FINITE_CSV)
+    unexpected = set(df["measure"]) - BOX_FINITE_MEASURES
+    if unexpected:
+        raise ValueError(f"Unexpected measures in {BOX_FINITE_CSV.name}: {sorted(unexpected)}")
     return df
 
 
@@ -209,7 +232,7 @@ def load_boussinesq() -> pd.DataFrame | None:
         raise ValueError("Unavailable ON-reference rows must have blank values")
     basin = df["measure"] == "basin_volume"
     df.loc[basin, "value"] *= BASIN_SAMPLE_AREA_PSU2
-    df.loc[basin, "units"] = "psu^2"
+    df.loc[basin, "units"] = "(g/kg)^2"
     if BOUS_MIN_GAMMA is not None and "gamma" in df.columns:
         df = df[df["gamma"] >= BOUS_MIN_GAMMA]
     if BOUS_MAX_GAMMA is not None and "gamma" in df.columns:
@@ -222,7 +245,7 @@ def load_boussinesq() -> pd.DataFrame | None:
 
 
 def load_climberx() -> pd.DataFrame:
-    """Load the verified nominal-horizon deep-box export."""
+    """Load the verified complete-horizon deep-box export."""
     metadata_path = CLIMBERX_CSV.parent / "analysis_metadata.json"
     returns_path = CLIMBERX_CSV.parent / "run_returns.csv"
     metadata = json.loads(metadata_path.read_text())
@@ -231,6 +254,10 @@ def load_climberx() -> pd.DataFrame:
         if hashlib.sha256(source.read_bytes()).hexdigest() != expected:
             raise ValueError(f"CLIMBER-X source hash mismatch: {source}")
     settings = metadata["settings"]
+    if (metadata.get("strict_common_horizon_years") != 5000
+            or metadata.get("n_censored_grid") != 0
+            or metadata.get("provisional_co2_ppm") != []):
+        raise ValueError("CLIMBER-X synthesis requires fully observed year-5000 outcomes")
     if (metadata["primary_horizon_years"] != 5000
             or metadata["requested_horizon_years"] != 5000
             or tuple(metadata["eligible_co2_ppm"]) != CLIMBERX_LEVELS
@@ -242,7 +269,8 @@ def load_climberx() -> pd.DataFrame:
             or (settings["fit_start_year"], settings["fit_end_year"]) != (10, 150)):
         raise ValueError("Unexpected CLIMBER-X deep-box horizon or analysis settings")
     df = pd.read_csv(CLIMBERX_CSV)
-    required = {"co2_ppm", "measure", "value", "attractor", "horizon_years", "reason"}
+    required = {"co2_ppm", "measure", "value", "attractor", "horizon_years", "reason",
+                "provisional", "n_censored"}
     if not required.issubset(df.columns):
         raise ValueError("CLIMBER-X export lacks required metric columns")
     expected_pairs = {(co2, measure) for co2 in CLIMBERX_LEVELS for measure in metadata["metric_names"]}
@@ -250,11 +278,15 @@ def load_climberx() -> pd.DataFrame:
             or set(zip(df.co2_ppm, df.measure)) != expected_pairs
             or df.duplicated(["co2_ppm", "measure"]).any()
             or not df.horizon_years.eq(5000).all()
+            or not df.provisional.eq(False).all()
+            or not df.n_censored.eq(0).all()
             or np.isinf(df.value).any()
             or df.loc[df.value.isna(), "reason"].fillna("").eq("").any()):
         raise ValueError("Incomplete or invalid CLIMBER-X 15-level metric export")
     returns = pd.read_csv(returns_path)
     if (len(returns) != 1215 or returns.name.nunique() != 1215
+            or not returns.censored_at_horizon.eq(False).all()
+            or returns.returned_by_horizon.isna().any()
             or returns.groupby("co2_ppm").size().to_dict() != {co2: 81 for co2 in CLIMBERX_LEVELS}):
         raise ValueError("CLIMBER-X export must retain all 81 trajectories at every level")
     for co2 in CLIMBERX_LEVELS:
@@ -275,6 +307,8 @@ def load_climberx() -> pd.DataFrame:
         "metadata_path": str(metadata_path), "run_returns_path": str(returns_path),
         "created_at_utc": metadata["created_at_utc"],
         "requested_horizon_years": metadata["requested_horizon_years"],
+        "strict_common_horizon_years": metadata["strict_common_horizon_years"],
+        "n_censored_grid": metadata["n_censored_grid"],
         "n_grid": len(returns),
         "settings": {key: settings[key] for key in setting_keys if key in settings},
     }
@@ -294,11 +328,11 @@ PLASIM_PAPER_DIR = UMBRELLA / "AMOCPlaSim" / "data" / "results" / "paper"
 
 
 def load_box_salinity_gradient() -> pd.DataFrame | None:
-    """On-state Tropical−Northern salinity gradient (psu) vs CO2 from box attractors.
+    """On-state Tropical−Northern salinity gradient (g/kg) vs CO2 from box attractors.
 
     Returned in the long schema (co2_ppm, measure='salinity_gradient', value,
     attractor) so it can be plotted through _plot_panel as the box-model series.
-    Box salinity is stored in model units; psu = 35 + 10 * S (matching
+    Box salinity is stored in model units; salinity in g/kg = 35 + 10 * S (matching
     plotting_paper.py), so the +35 offset cancels in the difference and the
     gradient is 10 * (S_T − S_N)."""
     rows = []
@@ -318,11 +352,11 @@ def load_box_salinity_gradient() -> pd.DataFrame | None:
 
 
 def load_plasim_salinity_gradient() -> pd.DataFrame | None:
-    """On-state Tropical−Northern salinity gradient (psu) vs CO2 from PlaSim state-means.
+    """On-state Tropical−Northern salinity gradient (g/kg) vs CO2 from PlaSim state-means.
 
     Returned in the wide schema (co2_ppm, state='AMOC-on', salinity_gradient) so it
     can be plotted through _plot_panel as the PlaSim series.  x1 (Northern) and x2
-    (Tropical) are already in psu, so the gradient is x2 − x1."""
+    (Tropical) are already in g/kg, so the gradient is x2 − x1."""
     rows = []
     for f in sorted(PLASIM_PAPER_DIR.glob("state_means_*ppm.csv")):
         m = re.search(r"state_means_(\d+)ppm", f.name)
@@ -382,7 +416,8 @@ def _add_up_arrow(ax, x, y, color, gap_frac=0.02, length_frac=0.13):
 
 def _plot_panel(ax, box_measure, bous_measure, cx_measure, plasim_col,
                 ylabel, panel_title, df_box, df_plasim, df_boussinesq, df_climberx,
-                xlabel=False, mark_line_ends=False, box_drop_n=1, box_arrow=False):
+                xlabel=False, mark_line_ends=False, box_drop_n=1, box_arrow=False,
+                df_box_finite=None):
     """Plot a single resilience-measure panel onto *ax*.
 
     When *mark_line_ends* is True, a hollow circle is drawn at the final point of
@@ -390,13 +425,19 @@ def _plot_panel(ax, box_measure, bous_measure, cx_measure, plasim_col,
     approaching the AMOC-on bifurcation; for Boussinesq it marks the last
     verified stable ON state, not a certified bifurcation.
 
-    *box_drop_n* is the number of highest-CO2 box-model points omitted from that
-    panel: 1 drops the collapsed/off-branch terminal (e.g. the 910 ppm point in
-    AMOC strength), 0 shows every on-state point, and 2 truncates one step
-    earlier (used for convergence time, whose near-bifurcation values explode).
+    *box_drop_n* is the number of highest-CO2 points omitted after filtering
+    the box-model on-state and the panel's near-bifurcation exclusions. Zero
+    retains every remaining on-state point; convergence time omits two more.
+    The correctly labelled off-state AMOC row at 910 ppm is filtered separately.
 
     When *box_arrow* is True, an upward arrow in the 3-box colour is drawn from
-    the last plotted box-model point to signal the omitted further increase."""
+    the last plotted box-model point to signal the omitted further increase.
+
+    *df_box_finite* holds the same 3-box measures with the 5000-year cutoff; for
+    the measures in BOX_FINITE_MEASURES it is drawn as a dashed line at those
+    CO2 levels of the solid 3-box line where it is defined. Both CSVs give the
+    mean convergence time over the initial conditions that converge to the on
+    state (AMOCBox/src/resilience_sweep.jl, paper_measure_curve)."""
 
     box_tail = slice(None, -box_drop_n) if box_drop_n > 0 else slice(None)
     arrow_at = None
@@ -420,15 +461,30 @@ def _plot_panel(ax, box_measure, bous_measure, cx_measure, plasim_col,
             ax.plot(
                 sub["co2_ppm"].values,
                 sub["value"].values,
-                color=COL_ON,
+                color=COL_BOX,
                 lw=1.5,
                 label="3-box model",
                 zorder=2,
             )
             if mark_line_ends:
-                _mark_line_end(ax, sub, COL_ON)
+                _mark_line_end(ax, sub, COL_BOX)
             if box_arrow:
                 arrow_at = (sub["co2_ppm"].values[-1], sub["value"].values[-1])
+
+            # Same sweep with the finite convergence cutoff (dashed), restricted
+            # to the CO2 levels of the solid line so both compare level by level.
+            if df_box_finite is not None and box_measure in BOX_FINITE_MEASURES:
+                sub_f = df_box_finite[
+                    (df_box_finite["measure"] == box_measure) &
+                    (df_box_finite["attractor"] == "on")
+                ].sort_values("co2_ppm")
+                shown = np.abs(sub_f["co2_ppm"].to_numpy(dtype=float)[:, None]
+                               - sub["co2_ppm"].to_numpy(dtype=float)[None, :]
+                               ).min(axis=1) <= BOX_CO2_MATCH_TOL
+                sub_f = sub_f[shown]
+                if not sub_f.empty:
+                    ax.plot(sub_f["co2_ppm"].values, sub_f["value"].values, color=COL_BOX,
+                            lw=1.5, ls=LS_BOX_FINITE, label=BOX_FINITE_LABEL, zorder=2)
         else:
             # Try without attractor filter (e.g. amoc_strength_sv)
             sub_all = df_box[df_box["measure"] == box_measure].sort_values("co2_ppm").iloc[box_tail]
@@ -436,13 +492,13 @@ def _plot_panel(ax, box_measure, bous_measure, cx_measure, plasim_col,
                 ax.plot(
                     sub_all["co2_ppm"].values,
                     sub_all["value"].values,
-                    color=COL_ON,
+                    color=COL_BOX,
                     lw=1.5,
                     label="3-box model",
                     zorder=2,
                 )
                 if mark_line_ends:
-                    _mark_line_end(ax, sub_all, COL_ON)
+                    _mark_line_end(ax, sub_all, COL_BOX)
                 if box_arrow:
                     arrow_at = (sub_all["co2_ppm"].values[-1], sub_all["value"].values[-1])
 
@@ -459,7 +515,7 @@ def _plot_panel(ax, box_measure, bous_measure, cx_measure, plasim_col,
                 marker="^",
                 s=50,
                 zorder=5,
-                label="PlaSim",
+                label="PlaSim-LSG",
                 edgecolors="white",
                 linewidths=0.5,
             )
@@ -476,7 +532,7 @@ def _plot_panel(ax, box_measure, bous_measure, cx_measure, plasim_col,
                 sub_b["value"].values,
                 color=COL_BOUS,
                 lw=1.5,
-                label="Boussinesq",
+                label="Boussinesq model",
                 zorder=3,
             )
             if mark_line_ends:
@@ -505,12 +561,11 @@ def _plot_panel(ax, box_measure, bous_measure, cx_measure, plasim_col,
 
 
     if arrow_at is not None:
-        _add_up_arrow(ax, *arrow_at, COL_ON)
+        _add_up_arrow(ax, *arrow_at, COL_BOX)
 
-    ax.set_ylabel(ylabel, fontsize=8)
-    ax.tick_params(labelsize=7)
+    ax.set_ylabel(ylabel)
     if xlabel:
-        ax.set_xlabel("CO\u2082 concentration (ppm)", fontsize=8)
+        ax.set_xlabel("CO$_2$ concentration (ppm)")
 
 
 def main() -> None:
@@ -519,7 +574,7 @@ def main() -> None:
     parser.add_argument("--umbrella", type=Path, default=UMBRELLA)
     parser.add_argument("--boussinesq-csv", type=Path, default=BOUSSINESQ_CSV)
     parser.add_argument("--climberx-csv", type=Path, default=CLIMBERX_CSV,
-                        help="Verified nominal-5000 metrics with sibling analysis_metadata.json and run_returns.csv")
+                        help="Verified observed-year-5000 metrics with sibling analysis_metadata.json and run_returns.csv")
     parser.add_argument("--output", type=Path, default=UMBRELLA / "plots/synthesis_figure.png")
     args = parser.parse_args()
     BOUSSINESQ_CSV = args.boussinesq_csv.resolve()
@@ -527,6 +582,7 @@ def main() -> None:
     apply_style()
 
     df_box       = load_box_model()
+    df_box_finite = load_box_model_finite_horizon()
     df_plasim    = load_plasim()
     df_boussinesq = load_boussinesq()
     df_climberx  = load_climberx()
@@ -550,7 +606,7 @@ def main() -> None:
     ncols = 2
     nrows_total = 3
 
-    fig = plt.figure(figsize=(FIGURE_WIDTH, 5.4), constrained_layout=True)
+    fig = plt.figure(figsize=(FIGURE_WIDTH, 5.9), layout="constrained")
     gs  = GridSpec(nrows_total, ncols, figure=fig,
                    height_ratios=[1.0, 1.0, 1.0])
 
@@ -562,22 +618,22 @@ def main() -> None:
         df_box, df_plasim, df_boussinesq, df_climberx,
         xlabel=False,
         mark_line_ends=True,
+        box_drop_n=0,  # The off-state 910 ppm row is already excluded by its label.
     )
     ax_amoc.margins(y=0.08)  # Leave room for the offset endpoint circles.
-    add_panel_label(ax_amoc, "(a)", x=0.99, ha="right")
+    add_panel_label(ax_amoc, "(a)")
 
     ax_sal = fig.add_subplot(gs[0, 1])
     _plot_panel(
         ax_sal,
         "salinity_gradient", "salinity_gradient", "salinity_gradient", "salinity_gradient",
-        "Salinity gradient (psu)", "Salinity gradient",
+        "Salinity gradient (g/kg)", "Salinity gradient",
         box_sal_df, plasim_sal_df, df_boussinesq, df_climberx,
         xlabel=False,
         box_drop_n=6,  # end at 826 ppm; the steep near-bifurcation rise is signalled by an arrow
         box_arrow=True,
     )
-    # Keep the label clear of the box-model rise at the narrower right edge.
-    add_panel_label(ax_sal, "(b)", x=0.02, ha="left")
+    add_panel_label(ax_sal, "(b)")
 
     # Hide the top-row tick labels; the shared x-axis is labelled on the bottom row.
     col_top = {0: ax_amoc, 1: ax_sal}
@@ -615,34 +671,31 @@ def main() -> None:
             xlabel=is_bottom_row,
             box_drop_n=BOX_DROP_N.get(box_measure, 1),
             box_arrow=(box_measure in BOX_ARROW),
+            df_box_finite=df_box_finite,
         )
         if box_measure == "basin_stability":
             ax.set_yticks(np.linspace(0, BASIN_SAMPLE_AREA_PSU2, 5))
         if not is_bottom_row:
             plt.setp(ax.get_xticklabels(), visible=False)
 
-        if panel_labels[panel_idx] == "(d)":
-            add_panel_label(ax, panel_labels[panel_idx], x=0.02, ha="left")
-        else:
-            add_panel_label(ax, panel_labels[panel_idx], x=0.99, ha="right")
+        add_panel_label(ax, panel_labels[panel_idx])
 
     # Shared legend – placed below figure
     from matplotlib.lines import Line2D
     legend_elements = [
-        Line2D([0], [0], color=COL_ON,       lw=1.5, marker="",  markersize=6, label="3-box model"),
-        Line2D([0], [0], color=COL_BOUS,     lw=1.5, marker="",  markersize=6, label="Boussinesq"),
-        Line2D([0], [0], color=COL_CLIMBERX, lw=1.5, marker="o", markersize=5, label="CLIMBER-X (modern)"),
+        Line2D([0], [0], color=COL_BOX,      lw=1.5, label="3-box model"),
+        Line2D([0], [0], color=COL_BOX,      lw=1.5, ls=LS_BOX_FINITE, label=BOX_FINITE_LABEL),
+        Line2D([0], [0], color=COL_BOUS,     lw=1.5, label="Boussinesq model"),
+        Line2D([0], [0], color=COL_CLIMBERX, lw=1.5, marker="o", markersize=4, label="CLIMBER-X (modern)"),
         Line2D([0], [0], color=COL_CLIMBERX, lw=1.5, marker="*", markersize=7, label="CLIMBER-X (strong)"),
-        Line2D([0], [0], color=COL_PLASIM,   lw=0,   marker="^", markersize=6, label="PlaSim"),
+        Line2D([0], [0], color=COL_PLASIM,   lw=0,   marker="^", markersize=7,
+               markeredgecolor="white", markeredgewidth=0.5, label="PlaSim-LSG"),
     ]
-    fig.legend(
-        handles=legend_elements,
-        loc="lower center",
-        bbox_to_anchor=(0.5, -0.07),
-        ncol=5,
-        fontsize=7,
-        framealpha=0.8,
-    )
+    try:   # matplotlib >= 3.7: constrained layout reserves room for the legend
+        fig.legend(handles=legend_elements, loc="outside lower center", ncol=3)
+    except ValueError:
+        fig.legend(handles=legend_elements, loc="upper center",
+                   bbox_to_anchor=(0.5, 0.0), ncol=3)
 
     climber_analysis = df_climberx.attrs["analysis"]
 
@@ -650,10 +703,15 @@ def main() -> None:
     out_path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out_path, dpi=300, bbox_inches="tight")
     fig.savefig(out_path.with_suffix(".pdf"), bbox_inches="tight")
-    sources = [BOX_CSV, PLASIM_CSV, BOUSSINESQ_CSV, CLIMBERX_CSV,
+    sources = [BOX_CSV, BOX_FINITE_CSV, PLASIM_CSV, BOUSSINESQ_CSV, CLIMBERX_CSV,
                UMBRELLA / "amoc_plot_style.py"]
     sources += sorted(BOX_PAPER_DIR.glob("attractors_*ppm.csv"))
     sources += sorted(PLASIM_PAPER_DIR.glob("state_means_*ppm.csv"))
+    box_provenance = BOX_CSV.parent / "provenance.json"
+    box_metadata = {}
+    if box_provenance.is_file():
+        sources.append(box_provenance)
+        box_metadata = json.loads(box_provenance.read_text())
     conversion_provenance = BOUSSINESQ_CSV.with_suffix(".json")
     conversion_metadata = {}
     if conversion_provenance.is_file():
@@ -665,7 +723,12 @@ def main() -> None:
         "source_files_sha256": {str(path): hashlib.sha256(path.read_bytes()).hexdigest()
                                 for path in sources if path.is_file()},
         "plot_script_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
-        "layout": "Original 2-column, 3-row panels and model legend",
+        "box_experiment": {
+            "run_id": box_metadata.get("run_id"),
+            "package_versions": box_metadata.get("package_versions", {}),
+            "provenance": str(box_provenance),
+        },
+        "layout": "2-column, 3-row panels in the shared paper design (amoc_plot_style.py); panel labels outside the axes, model legend below",
         "boussinesq_units": "Converted paper values share the existing axes; native values retained in input CSV",
         "boussinesq_conversion_provenance": str(conversion_provenance),
         "boussinesq_transport_mapping": conversion_metadata.get("transport_mapping", {}),
@@ -682,10 +745,10 @@ def main() -> None:
         "climberx_analysis_provenance": str(climber_provenance),
         "climberx_analysis": climber_analysis,
         "panel_units": {
-            "local_resilience": "yr^-1 for 3-box, Boussinesq and CLIMBER-X; PlaSim proxy in (1e-3 psu)^-1",
+            "local_resilience": "yr^-1 for 3-box, Boussinesq and CLIMBER-X; PlaSim proxy in (1e-3 g/kg)^-1",
             "mean_convergence_time": "yr",
-            "basin_volume": "psu^2; sampled basin area, with CLIMBER-X a finite-horizon returned-area estimate",
-            "min_critical_shock": "psu; CLIMBER-X smallest tested shock not returned by the nominal horizon",
+            "basin_volume": "(g/kg)^2; sampled basin area, with CLIMBER-X a finite-horizon returned-area estimate",
+            "min_critical_shock": "g/kg; CLIMBER-X smallest tested shock not returned by the observed year-5000 horizon",
         },
         "basin_area_conversion": {
             "models": ["3-box", "Boussinesq", "CLIMBER-X"],
@@ -694,8 +757,14 @@ def main() -> None:
             "formula": "basin fraction multiplied by sampled area",
             "estimator": "Original sampling weights retained; source CSVs store fractions",
         },
-        "box_critical_shock_conversion": {"factor": 10.0, "from": "internal salinity units", "to": "psu"},
-        "other_model_values": "Read from the recorded source CSVs; 3-box critical shocks converted to psu and basin fractions to psu^2 for display",
+        "box_critical_shock_conversion": {"factor": 10.0, "from": "internal salinity units", "to": "g/kg"},
+        "box_finite_horizon": {
+            "csv": str(BOX_FINITE_CSV), "cutoff_years": BOX_FINITE_HORIZON_YEARS,
+            "measures": sorted(BOX_FINITE_MEASURES), "style": "dashed 3-box lines in (e)-(f); in (d) identical to the solid line over the displayed range",
+            "definition": "Same attractors and seeded initial conditions as the 100 000-yr sweep; "
+                          "converged only if within 0.05 g/kg of the on state within the cutoff",
+        },
+        "other_model_values": "Read from the recorded source CSVs; 3-box critical shocks converted to g/kg and basin fractions to (g/kg)^2 for display",
     }
     out_path.with_suffix(".json").write_text(json.dumps(provenance, indent=2) + "\n")
     if out_path == (UMBRELLA / "plots/synthesis_figure.png").resolve():

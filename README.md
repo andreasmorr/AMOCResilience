@@ -6,6 +6,11 @@ and `PAPERINFO.md` descriptions. The separate private
 [AMOCResiliencePaper](https://github.com/andreasmorr/AMOCResiliencePaper)
 repository at `paper/` contains the manuscript and its figures for Overleaf.
 
+Salinity labels use `g/kg` on the existing model scales, with numerical values
+unchanged. This is a notation update, not a TEOS-10 conversion from Practical
+to Absolute Salinity. Legacy `_psu` identifiers, saved-data keys, experiment
+names, and hash-locked sources remain for compatibility and reproducibility.
+
 ## Repository layout
 
 | Path | Purpose |
@@ -103,8 +108,9 @@ Before regenerating the synthesis figure, export Boussinesq paper units using
 values and provenance remain unchanged; see that model's `PAPERINFO.md` for
 reporting conversions and the illustrative CO2 coordinate. The synthesis now
 selects the versioned CLIMBER-X deep-box bundle at
-`AMOCClimberX/results/deep_readout/resilience_nominal5000_20261127/`.
-It uses a nominal 5000-year horizon and displays basin fractions as sampled
-areas. The separate CLIMBER-X manuscript figures retain their historical data.
+`AMOCClimberX/results/deep_readout/resilience_final5000_20261128/`.
+It requires observed 5000-year endpoints for all 1215 grid trajectories and
+displays basin fractions as sampled areas. The CLIMBER-X manuscript figure
+uses the matching final deep-box snapshots; earlier dated bundles are retained.
 Use `--climberx-csv` to select another export; the new bundle's
 `analysis_metadata.json` supplies its scientific provenance.

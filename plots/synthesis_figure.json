@@ -1,10 +1,11 @@
 {
   "source_files_sha256": {
-    "/Users/andreasmorr/Projects/AMOCResilience/AMOCBox/data/paper/resilience_vs_co2_boxmodel.csv": "a6f10d86a7ed54009e513cb09a0c660e0cb6f3bc3510d2fc630d5a6f68e33671",
+    "/Users/andreasmorr/Projects/AMOCResilience/AMOCBox/data/paper/resilience_vs_co2_boxmodel.csv": "3adf54b638ffc26cf18d35c6e6b942a388403c0e6628701eef00bd819bc2af51",
+    "/Users/andreasmorr/Projects/AMOCResilience/AMOCBox/data/paper/resilience_vs_co2_boxmodel_T5000.csv": "62c7af304744e33f8f94d5f00783e9e1b00843ddc0b2f4572991bc4344a8e694",
     "/Users/andreasmorr/Projects/AMOCResilience/AMOCPlaSim/data/results/resilience_metrics.csv": "95c8257b92d1cb1fd013132258278d42dafddf8874196a4c713942a427fbc653",
-    "/Users/andreasmorr/Projects/AMOCResilience/AMOCBoussinesq/data/paper/resilience_vs_gamma_boussinesq.csv": "0f86874c5ecb113281efdd2f2fd58a3de3877bddebe867de4b70b37c5d7e9379",
-    "/Users/andreasmorr/Projects/AMOCResilience/AMOCClimberX/results/deep_readout/resilience_nominal5000_20261127/resilience_metrics.csv": "4956d6bef7499d80917ecde1bbb0867b60b89748befa2337d8d7ff55d53c8ecf",
-    "/Users/andreasmorr/Projects/AMOCResilience/amoc_plot_style.py": "8f13051c25df357af378133880acd3b26d86a4ee7a3ae766e9a701832ef9b1ce",
+    "/Users/andreasmorr/Projects/AMOCResilience/AMOCBoussinesq/data/paper/resilience_vs_gamma_boussinesq.csv": "6fdb3e637014c15f1a070be158dfc51cc85a9f69208ea2b264a904d76722aade",
+    "/Users/andreasmorr/Projects/AMOCResilience/AMOCClimberX/results/deep_readout/resilience_final5000_20261128/resilience_metrics.csv": "765c774642663d1878703d8463b104bb16a916515fe445fa07ab830df9df6a86",
+    "/Users/andreasmorr/Projects/AMOCResilience/amoc_plot_style.py": "fce54db49f34b0d915374cc01d0b5a9a38792bdca60700ae135bd8c316281ebb",
     "/Users/andreasmorr/Projects/AMOCResilience/AMOCBox/data/paper/attractors_280ppm.csv": "ab25982294df6e0055b17e96cf8d56afaf9803bb7bdc10521e459495aacd7e4a",
     "/Users/andreasmorr/Projects/AMOCResilience/AMOCBox/data/paper/attractors_294ppm.csv": "851f4bc261b0d44ade8502bcef47e3243505aeb44a64b09a785f117ea73c7848",
     "/Users/andreasmorr/Projects/AMOCResilience/AMOCBox/data/paper/attractors_308ppm.csv": "60c12c5e2a653bd4c3811902fb62930dab36399888ab37c7e463e730a01c49b2",
@@ -48,19 +49,28 @@
     "/Users/andreasmorr/Projects/AMOCResilience/AMOCBox/data/paper/attractors_840ppm.csv": "2f375a02b8dad3acde0731f63a610219ae48cf921521c118c71801b32eafa9a7",
     "/Users/andreasmorr/Projects/AMOCResilience/AMOCBox/data/paper/attractors_854ppm.csv": "16d55fad4f149ed2dc6b8bd52528ebe3258e4f0b659eb380be6a0ecc0dfc34dd",
     "/Users/andreasmorr/Projects/AMOCResilience/AMOCBox/data/paper/attractors_868ppm.csv": "688330ad7f02acc2062fa7e8cbdf2e099177fdea11f6c94734bc75c10f9e164d",
-    "/Users/andreasmorr/Projects/AMOCResilience/AMOCBox/data/paper/attractors_882ppm.csv": "f9997105a5794f50955b362231f30fde70ea94f4a214c95ab61d80ce4c233fac",
-    "/Users/andreasmorr/Projects/AMOCResilience/AMOCBox/data/paper/attractors_896ppm.csv": "551e47a062f71ae488171e339a26441c36648afc88606c51fa57dcd9b6c24fef",
-    "/Users/andreasmorr/Projects/AMOCResilience/AMOCBox/data/paper/attractors_903ppm.csv": "ab5e7256cdb6db777da19ee5eea37773cee6d3b5dd3e26a230010b7b28b06255",
-    "/Users/andreasmorr/Projects/AMOCResilience/AMOCBox/data/paper/attractors_906ppm.csv": "0ce1d6ff4d4ab43f709aee07305f0a183760b86d2bbf4a12ba5366ec4b1337d8",
-    "/Users/andreasmorr/Projects/AMOCResilience/AMOCBox/data/paper/attractors_907ppm.csv": "60c6d3801b98c9549a8d0869f1724e424197db20cb5373fc08fc1d0e191345b8",
+    "/Users/andreasmorr/Projects/AMOCResilience/AMOCBox/data/paper/attractors_882ppm.csv": "2889c7d317bc8a30c469faf0ae4f340cc454402d2b988b756867af95fdb450df",
+    "/Users/andreasmorr/Projects/AMOCResilience/AMOCBox/data/paper/attractors_896ppm.csv": "1722164fc8fad2ded160b86f5ce444294394d0f936624effde249c17bf898ddc",
+    "/Users/andreasmorr/Projects/AMOCResilience/AMOCBox/data/paper/attractors_903ppm.csv": "e329fc6c6d9100f406f2b1089e85834d1db4b869b9d6a47f9b80e6db713f9d28",
+    "/Users/andreasmorr/Projects/AMOCResilience/AMOCBox/data/paper/attractors_906ppm.csv": "c498bd2cad63b244dac49320af06cf2abc6112fe9593454a65d36a554c963456",
+    "/Users/andreasmorr/Projects/AMOCResilience/AMOCBox/data/paper/attractors_907ppm.csv": "00f4332b4bbefeb8b9b470bb07181c003644f3fd8e7106c4c99319080d12f7a2",
     "/Users/andreasmorr/Projects/AMOCResilience/AMOCPlaSim/data/results/paper/state_means_285ppm.csv": "6c2e3b63edcf65ec3c81a4af8fcb49157633bf5710313c14728cf49e65616eb3",
     "/Users/andreasmorr/Projects/AMOCResilience/AMOCPlaSim/data/results/paper/state_means_360ppm.csv": "fcffd3b38176c66bf68376a5c17c505b5f4f0c4ada853f9f4393626ec94e8f16",
-    "/Users/andreasmorr/Projects/AMOCResilience/AMOCBoussinesq/data/paper/resilience_vs_gamma_boussinesq.json": "a7291092a592306ff368281aa7b8c3a74a60274e3ac543e96609e36bf4e03554",
-    "/Users/andreasmorr/Projects/AMOCResilience/AMOCClimberX/results/deep_readout/resilience_nominal5000_20261127/analysis_metadata.json": "5336084938ad62f9c2816e3987dda79d92bad887f1deb8e8b747bc29904d7d90",
-    "/Users/andreasmorr/Projects/AMOCResilience/AMOCClimberX/results/deep_readout/resilience_nominal5000_20261127/run_returns.csv": "53ef18a9e91bd88ddbcd939376f2233a3ca02754c0fff63e5cc31808b004319e"
+    "/Users/andreasmorr/Projects/AMOCResilience/AMOCBox/data/paper/provenance.json": "cf7e779fe83535f5cd1857798e6e7196251cdce11230784ea5dba40bc484e1a1",
+    "/Users/andreasmorr/Projects/AMOCResilience/AMOCBoussinesq/data/paper/resilience_vs_gamma_boussinesq.json": "22dce3ff4c32425de728a659faeabd7381b225f51e95350f5fb2282f7ba9eb4c",
+    "/Users/andreasmorr/Projects/AMOCResilience/AMOCClimberX/results/deep_readout/resilience_final5000_20261128/analysis_metadata.json": "145155c34bbe496ea53772fa77cad83c7f82bf66a4c5d0645d51afaeda3523a5",
+    "/Users/andreasmorr/Projects/AMOCResilience/AMOCClimberX/results/deep_readout/resilience_final5000_20261128/run_returns.csv": "fe98a355aa04b4f94a663406470e6924abb07bc46d0ed5e493d22fc1d03320e9"
   },
-  "plot_script_sha256": "65c9f3ea537c4d4be8901c8ad599b57f055b96d64e8f3ef3a6acdd7ea1cfac07",
-  "layout": "Original 2-column, 3-row panels and model legend",
+  "plot_script_sha256": "fe56bb49fc110c2bc413d3c7709e085d1a91056b7acda27f16b8f372d22c363d",
+  "box_experiment": {
+    "run_id": "full_v2_20261128",
+    "package_versions": {
+      "Attractors": "2.0.5",
+      "DynamicalSystems": "3.7.0"
+    },
+    "provenance": "/Users/andreasmorr/Projects/AMOCResilience/AMOCBox/data/paper/provenance.json"
+  },
+  "layout": "2-column, 3-row panels in the shared paper design (amoc_plot_style.py); panel labels outside the axes, model legend below",
   "boussinesq_units": "Converted paper values share the existing axes; native values retained in input CSV",
   "boussinesq_conversion_provenance": "/Users/andreasmorr/Projects/AMOCResilience/AMOCBoussinesq/data/paper/resilience_vs_gamma_boussinesq.json",
   "boussinesq_transport_mapping": {
@@ -69,7 +79,7 @@
     "reference_transport_Sv": 17.0,
     "reference_model_transport": 3.8504186364706925,
     "reference_gamma": 0.0,
-    "reference_run": "data/paper_experiment/9ee8a22cc649",
+    "reference_run": "data/paper_experiment/2b7c02a28894",
     "reference_diagnostic": "signed largest-magnitude extremum of -psi over depth at 26 N",
     "observational_basis": "RAPID April 2004--December 2020 mean 16.9 +/- 1.2 Sv; rounded to 17 Sv",
     "reference": "https://doi.org/10.1098/rsta.2022.0188",
@@ -89,12 +99,14 @@
     0.11
   ],
   "local_resilience_anomalies": "Boussinesq and CLIMBER-X: perturbed minus unperturbed control at matching times",
-  "climberx_analysis_provenance": "/Users/andreasmorr/Projects/AMOCResilience/AMOCClimberX/results/deep_readout/resilience_nominal5000_20261127/analysis_metadata.json",
+  "climberx_analysis_provenance": "/Users/andreasmorr/Projects/AMOCResilience/AMOCClimberX/results/deep_readout/resilience_final5000_20261128/analysis_metadata.json",
   "climberx_analysis": {
-    "metadata_path": "/Users/andreasmorr/Projects/AMOCResilience/AMOCClimberX/results/deep_readout/resilience_nominal5000_20261127/analysis_metadata.json",
-    "run_returns_path": "/Users/andreasmorr/Projects/AMOCResilience/AMOCClimberX/results/deep_readout/resilience_nominal5000_20261127/run_returns.csv",
-    "created_at_utc": "2026-11-26T23:38:10.600169+00:00",
+    "metadata_path": "/Users/andreasmorr/Projects/AMOCResilience/AMOCClimberX/results/deep_readout/resilience_final5000_20261128/analysis_metadata.json",
+    "run_returns_path": "/Users/andreasmorr/Projects/AMOCResilience/AMOCClimberX/results/deep_readout/resilience_final5000_20261128/run_returns.csv",
+    "created_at_utc": "2026-11-28T16:53:14.115963+00:00",
     "requested_horizon_years": 5000,
+    "strict_common_horizon_years": 5000,
+    "n_censored_grid": 0,
     "n_grid": 1215,
     "settings": {
       "grid_prefix": "n1000t600",
@@ -115,10 +127,10 @@
     }
   },
   "panel_units": {
-    "local_resilience": "yr^-1 for 3-box, Boussinesq and CLIMBER-X; PlaSim proxy in (1e-3 psu)^-1",
+    "local_resilience": "yr^-1 for 3-box, Boussinesq and CLIMBER-X; PlaSim proxy in (1e-3 g/kg)^-1",
     "mean_convergence_time": "yr",
-    "basin_volume": "psu^2; sampled basin area, with CLIMBER-X a finite-horizon returned-area estimate",
-    "min_critical_shock": "psu; CLIMBER-X smallest tested shock not returned by the nominal horizon"
+    "basin_volume": "(g/kg)^2; sampled basin area, with CLIMBER-X a finite-horizon returned-area estimate",
+    "min_critical_shock": "g/kg; CLIMBER-X smallest tested shock not returned by the observed year-5000 horizon"
   },
   "basin_area_conversion": {
     "models": [
@@ -134,7 +146,18 @@
   "box_critical_shock_conversion": {
     "factor": 10.0,
     "from": "internal salinity units",
-    "to": "psu"
+    "to": "g/kg"
   },
-  "other_model_values": "Read from the recorded source CSVs; 3-box critical shocks converted to psu and basin fractions to psu^2 for display"
+  "box_finite_horizon": {
+    "csv": "/Users/andreasmorr/Projects/AMOCResilience/AMOCBox/data/paper/resilience_vs_co2_boxmodel_T5000.csv",
+    "cutoff_years": 5000,
+    "measures": [
+      "basin_stability",
+      "mean_convergence_time",
+      "minimal_critical_shock_magnitude"
+    ],
+    "style": "dashed 3-box lines in (e)-(f); in (d) identical to the solid line over the displayed range",
+    "definition": "Same attractors and seeded initial conditions as the 100 000-yr sweep; converged only if within 0.05 g/kg of the on state within the cutoff"
+  },
+  "other_model_values": "Read from the recorded source CSVs; 3-box critical shocks converted to g/kg and basin fractions to (g/kg)^2 for display"
 }

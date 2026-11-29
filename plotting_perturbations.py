@@ -60,7 +60,10 @@ SCRIPT_DIR = Path(__file__).resolve().parent       # AMOCResilience/
 PLOTS_DIR  = SCRIPT_DIR / "plots"
 
 sys.path.insert(0, str(SCRIPT_DIR))
-from amoc_plot_style import apply_style, add_panel_label, savefig_pdf
+from amoc_plot_style import (
+    apply_style, add_panel_label, savefig_pdf, degree_formatter,
+    FONT_SIZE, TICK_SIZE, LEGEND_SIZE, PANEL_LABEL_SIZE, ANNOTATION_SIZE,
+)
 from paper_figures import publish_paper_figure
 
 # ---------------------------------------------------------------------------
@@ -70,14 +73,15 @@ from paper_figures import publish_paper_figure
 # and line widths below map ~1:1 onto the printed page.
 # ---------------------------------------------------------------------------
 FIG_WIDTH_IN  = 6.30
-FIG_HEIGHT_IN = 3.55
+FIG_HEIGHT_IN = 3.75
 
-FS_TITLE  = 7.0    # column titles
-FS_LABEL  = 6.5    # axis labels
-FS_TICK   = 5.5    # tick labels
-FS_PANEL  = 7.5    # (a), (b), … panel labels
-FS_LEGEND = 6.0    # figure legend
-FS_ANNOT  = 5.0    # in-panel depth annotations
+# Text sizes are those of every other paper figure (amoc_plot_style.py).
+FS_TITLE  = FONT_SIZE         # column titles
+FS_LABEL  = FONT_SIZE         # axis labels
+FS_TICK   = TICK_SIZE         # tick labels
+FS_PANEL  = PANEL_LABEL_SIZE  # (a), (b), … panel labels
+FS_LEGEND = LEGEND_SIZE       # figure legend
+FS_ANNOT  = ANNOTATION_SIZE   # in-panel depth annotations
 
 LW_COAST = 0.3     # coastlines
 LW_GRID  = 0.25    # graticule
@@ -510,7 +514,7 @@ def _pcolor_globe(ax, w2, color_hex, alpha_max=0.85):
     cmap = LinearSegmentedColormap.from_list(
         "", [(rgba[0], rgba[1], rgba[2], 0.0), (*rgba[:3], alpha_max)], N=256
     )
-    kw = dict(cmap=cmap, vmin=0, vmax=1, shading="flat", zorder=3)
+    kw = dict(cmap=cmap, vmin=0, vmax=1, shading="flat", zorder=3, rasterized=True)
     if HAS_CARTOPY:
         ax.pcolormesh(LON_EDGES, LAT_EDGES, w2, transform=_PC_TRANSFORM, **kw)
     else:
@@ -591,7 +595,7 @@ def _pcolor_fine(ax, sel, color_hex, alpha_max=0.65):
     cmap = LinearSegmentedColormap.from_list(
         "", [(rgba[0], rgba[1], rgba[2], 0.0), (*rgba[:3], alpha_max)], N=2
     )
-    kw = dict(cmap=cmap, vmin=0, vmax=1, shading="flat", zorder=3)
+    kw = dict(cmap=cmap, vmin=0, vmax=1, shading="flat", zorder=3, rasterized=True)
     if HAS_CARTOPY:
         ax.pcolormesh(_FINE_LON_EDGES, _FINE_LAT_EDGES, w2,
                       transform=_PC_TRANSFORM, **kw)
@@ -644,7 +648,7 @@ def draw_section_strip_projected(ax, box_dict, lon=_SECTION_LON_CTR,
         cmap = LinearSegmentedColormap.from_list(
             "", [(rgba[0], rgba[1], rgba[2], 0.0), (*rgba[:3], 0.75)], N=2
         )
-        kw = dict(cmap=cmap, vmin=0, vmax=1, shading="flat", zorder=3)
+        kw = dict(cmap=cmap, vmin=0, vmax=1, shading="flat", zorder=3, rasterized=True)
         if HAS_CARTOPY:
             ax.pcolormesh(_FINE_LON_EDGES, _FINE_LAT_EDGES, w2,
                           transform=_PC_TRANSFORM, **kw)
@@ -719,6 +723,15 @@ def box_legend(ax, box_dict, fontsize=FS_LEGEND, loc="lower left"):
     ]
     ax.legend(handles=handles, fontsize=fontsize, loc=loc,
               framealpha=0.85, edgecolor="#cccccc")
+
+
+def _latitude_axis(ax):
+    """Latitude axis shared by the four section panels: "60° S", "0°", "60° N"."""
+    ax.set_xticks([-60, 0, 60])
+    ax.set_xticks([-90, -30, 30, 90], minor=True)
+    ax.xaxis.set_major_formatter(degree_formatter("lat"))
+    ax.tick_params(axis="x", labelsize=FS_TICK)
+    ax.set_xlabel("Latitude", fontsize=FS_LABEL)
 
 
 # ---------------------------------------------------------------------------
@@ -797,15 +810,7 @@ def draw_section(ax, box_dict, taper=False, depth_max_plot=None, label_depths=Tr
     ax.set_xlim(-90, 90)
     ax.set_ylim(depth_lim, 0)
     ax.set_facecolor("#f0f0f0")
-    ax.set_xlabel("Latitude", fontsize=FS_LABEL)
-
-    ticks = np.arange(-90, 91, 45)
-    ax.set_xticks(ticks)
-    ax.set_xticklabels(
-        [f"{abs(t)}°{'N' if t >= 0 else 'S'}" if t != 0 else "0°" for t in ticks],
-        fontsize=FS_TICK
-    )
-    ax.tick_params(length=2, width=0.5, pad=1.5)
+    _latitude_axis(ax)
 
 
 # ---------------------------------------------------------------------------
@@ -867,16 +872,8 @@ def draw_boussinesq_panel(ax):
     ax.set_facecolor("#f0f0f0")
     ax.set_xlim(-90, 90)
     # ylim set externally to the shared 1060 m limit; depth increases downward
-    ax.set_xlabel("Latitude", fontsize=FS_LABEL)
     ax.set_ylabel("Depth (m)", fontsize=FS_LABEL)
-
-    lat_ticks = np.arange(-90, 91, 45)
-    ax.set_xticks(lat_ticks)
-    ax.set_xticklabels(
-        [f"{abs(t)}°{'N' if t >= 0 else 'S'}" if t != 0 else "0°" for t in lat_ticks],
-        fontsize=FS_TICK
-    )
-    ax.tick_params(length=2, width=0.5, pad=1.5)
+    _latitude_axis(ax)
 
 
 # ---------------------------------------------------------------------------
@@ -961,7 +958,7 @@ def draw_plasim_boxes_globe(ax, box_dict):
         rgba = np.array(mcolors.to_rgba(box["color"]))
         cmap = LinearSegmentedColormap.from_list(
             "", [(rgba[0], rgba[1], rgba[2], 0.0), (*rgba[:3], 0.65)], N=2)
-        kw = dict(cmap=cmap, vmin=0, vmax=1, shading="flat", zorder=3)
+        kw = dict(cmap=cmap, vmin=0, vmax=1, shading="flat", zorder=3, rasterized=True)
         if HAS_CARTOPY:
             ax.pcolormesh(PLASIM_LON_EDGES, PLASIM_LAT_EDGES, w2,
                           transform=_PC_TRANSFORM, **kw)
@@ -1006,12 +1003,7 @@ def draw_plasim_section(ax, box_dict, depth_max_plot=1000.0, fill=True,
     ax.set_xlim(-90, 90)
     ax.set_ylim(depth_max_plot, 0)
     ax.set_facecolor("#f0f0f0")
-    ticks = np.arange(-90, 91, 45)
-    ax.set_xticks(ticks)
-    ax.set_xticklabels(
-        [f"{abs(t)}°{'N' if t >= 0 else 'S'}" if t != 0 else "0°" for t in ticks],
-        fontsize=FS_TICK)
-    ax.tick_params(length=2, width=0.5, pad=1.5)
+    _latitude_axis(ax)
 
 
 # ---------------------------------------------------------------------------
@@ -1094,12 +1086,7 @@ def draw_climberx_section(ax, depth_max_plot=1060):
     ax.set_xlim(-90, 90)
     ax.set_ylim(depth_max_plot, -5)
     ax.set_facecolor("#f0f0f0")
-    ticks = np.arange(-90, 91, 45)
-    ax.set_xticks(ticks)
-    ax.set_xticklabels([f"{abs(t)}°{'N' if t > 0 else 'S'}" if t else "0°"
-                        for t in ticks], fontsize=FS_TICK)
-    ax.set_xlabel("Latitude", fontsize=FS_LABEL)
-    ax.tick_params(length=2, width=.5, pad=1.5)
+    _latitude_axis(ax)
 
 
 # ---------------------------------------------------------------------------
@@ -1118,7 +1105,6 @@ def main():
         "xtick.labelsize": FS_TICK,
         "ytick.labelsize": FS_TICK,
         "legend.fontsize": FS_LEGEND,
-        "axes.linewidth":  0.5,
     })
 
     # ── Build figure layout ────────────────────────────────────────────────
@@ -1127,10 +1113,10 @@ def main():
         2, 4,
         figure=fig,
         height_ratios=[1.35, 1.0],
-        hspace=0.22,
-        wspace=0.28,
-        left=0.06, right=0.97,
-        top=0.93,  bottom=0.23,
+        hspace=0.24,
+        wspace=0.30,
+        left=0.07, right=0.985,
+        top=0.935, bottom=0.175,
     )
 
     # Top row: globe panels (GeoAxes if cartopy, otherwise regular)
@@ -1154,14 +1140,14 @@ def main():
     ax = axes_top[0]
     setup_globe(ax)
     draw_box_model_globe(ax, box_globe_natrop)
-    ax.set_title("3-box model", fontsize=FS_TITLE, fontweight="bold")
-    add_panel_label(ax, panel_labels_top[0], fontsize=FS_PANEL)
+    ax.set_title("3-box model", fontsize=FS_TITLE)
+    add_panel_label(ax, panel_labels_top[0])
 
     ax = axes_bot[0]
     draw_section(ax, box_sect_natrop, taper=False, depth_max_plot=2000, label_depths=False,
                  depth_lines=False, lat_lines=False, box_limits="trace")
     ax.set_ylabel("Depth (m)", fontsize=FS_LABEL)
-    add_panel_label(ax, panel_labels_bot[0], y=0.04, va="bottom", fontsize=FS_PANEL)
+    add_panel_label(ax, panel_labels_bot[0])
 
     # ── Column 2: Boussinesq context ──────────────────────────────────────
     ax = axes_top[1]
@@ -1169,12 +1155,12 @@ def main():
     bous_natrop = {k: BOXES_BOUS_NARROW[k] for k in ("NA", "Trop")}
     strip_mask = draw_section_strip_projected(ax, bous_natrop)
     draw_boussinesq_domain_outline(ax, strip_mask)
-    ax.set_title("Boussinesq model", fontsize=FS_TITLE, fontweight="bold")
-    add_panel_label(ax, panel_labels_top[1], fontsize=FS_PANEL)
+    ax.set_title("Boussinesq model", fontsize=FS_TITLE)
+    add_panel_label(ax, panel_labels_top[1])
 
     ax = axes_bot[1]
     draw_boussinesq_panel(ax)
-    add_panel_label(ax, panel_labels_bot[1], y=0.04, va="bottom", fontsize=FS_PANEL)
+    add_panel_label(ax, panel_labels_bot[1])
 
     # ── Column 3: CLIMBER-X ───────────────────────────────────────────────
     # Atlantic-mask perturbation boxes box_na / box_trop (top 4 layers, 0–105 m).
@@ -1182,13 +1168,13 @@ def main():
     ax = axes_top[2]
     setup_globe(ax)
     draw_climberx_globe(ax)
-    ax.set_title("CLIMBER-X", fontsize=FS_TITLE, fontweight="bold")
-    add_panel_label(ax, panel_labels_top[2], fontsize=FS_PANEL)
+    ax.set_title("CLIMBER-X", fontsize=FS_TITLE)
+    add_panel_label(ax, panel_labels_top[2])
 
     ax = axes_bot[2]
     draw_climberx_section(ax, depth_max_plot=1060)
     ax.set_ylabel("Depth (m)", fontsize=FS_LABEL)
-    add_panel_label(ax, panel_labels_bot[2], y=0.04, va="bottom", fontsize=FS_PANEL)
+    add_panel_label(ax, panel_labels_bot[2])
 
     # ── Column 4: PlaSim ──────────────────────────────────────────────────
     # Deep readout boxes on the PlaSim 2.5° / 22-level grid (no taper): NA & Trop
@@ -1198,14 +1184,14 @@ def main():
     ax = axes_top[3]
     setup_globe(ax)
     draw_plasim_boxes_globe(ax, plasim_natrop)
-    ax.set_title("PlaSim-LSG", fontsize=FS_TITLE, fontweight="bold")
-    add_panel_label(ax, panel_labels_top[3], fontsize=FS_PANEL)
+    ax.set_title("PlaSim-LSG", fontsize=FS_TITLE)
+    add_panel_label(ax, panel_labels_top[3])
 
     ax = axes_bot[3]
     draw_plasim_section(ax, plasim_natrop, depth_max_plot=1000, fill=False,
                         label_depths=False)
     ax.set_xlabel("Latitude", fontsize=FS_LABEL)
-    add_panel_label(ax, panel_labels_bot[3], y=0.04, va="bottom", fontsize=FS_PANEL)
+    add_panel_label(ax, panel_labels_bot[3])
 
     # ── Shared y-axis for all bottom panels (depth axis, surface at top) ──
     for ax in axes_bot:
@@ -1224,11 +1210,9 @@ def main():
     fig.legend(
         handles=legend_handles,
         loc="lower center",
-        bbox_to_anchor=(0.5, 0.075),   # below the bottom row, under the x-axis labels
+        bbox_to_anchor=(0.5, 0.0),     # below the bottom row, under the x-axis labels
         ncol=2,
         fontsize=FS_LEGEND,
-        framealpha=0.9,
-        edgecolor="#cccccc",
     )
 
     # ── Save as PNG ───────────────────────────────────────────────────────
@@ -1238,8 +1222,10 @@ def main():
     # font points set above land on the page essentially as specified.
     out_path = PLOTS_DIR / "perturbations_overview.png"
     fig.savefig(out_path, dpi=300)
+    # Vector companion (globe fills rasterised) for the final typesetting.
+    fig.savefig(out_path.with_suffix(".pdf"), dpi=300)
     publish_paper_figure(out_path)
-    print(f"Figure saved: {out_path}")
+    print(f"Figure saved: {out_path} (+ .pdf)")
     plt.close(fig)
 
 
