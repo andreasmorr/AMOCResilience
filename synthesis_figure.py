@@ -266,6 +266,8 @@ def load_climberx() -> pd.DataFrame:
             or settings["depth_centre_cutoffs_m"] != {"north": 1000., "tropical": 600.}
             or settings["convergence_radius_psu"] != .05
             or settings["stability_radius_psu"] != .01
+            or settings.get("control_in_measures") is not False
+            or settings.get("perturbed_runs_per_level") != 80
             or (settings["fit_start_year"], settings["fit_end_year"]) != (10, 150)):
         raise ValueError("Unexpected CLIMBER-X deep-box horizon or analysis settings")
     df = pd.read_csv(CLIMBERX_CSV)
@@ -284,11 +286,13 @@ def load_climberx() -> pd.DataFrame:
             or df.loc[df.value.isna(), "reason"].fillna("").eq("").any()):
         raise ValueError("Incomplete or invalid CLIMBER-X 15-level metric export")
     returns = pd.read_csv(returns_path)
-    if (len(returns) != 1215 or returns.name.nunique() != 1215
+    control_rows = returns.target_na_psu.eq(0.) & returns.target_trop_psu.eq(0.)
+    if (len(returns) != 1200 or returns.name.nunique() != 1200 or control_rows.any()
             or not returns.censored_at_horizon.eq(False).all()
             or returns.returned_by_horizon.isna().any()
-            or returns.groupby("co2_ppm").size().to_dict() != {co2: 81 for co2 in CLIMBERX_LEVELS}):
-        raise ValueError("CLIMBER-X export must retain all 81 trajectories at every level")
+            or returns.groupby("co2_ppm").size().to_dict() != {co2: 80 for co2 in CLIMBERX_LEVELS}):
+        raise ValueError("CLIMBER-X export must contain the 80 perturbed trajectories, "
+                         "without the control, at every level")
     for co2 in CLIMBERX_LEVELS:
         rows = df[df.co2_ppm == co2]
         if not rows.attractor.eq("modern" if co2 < 345 else "strong").all():

@@ -106,11 +106,13 @@ latexmk -pdf SI.tex
 Before regenerating the synthesis figure, export Boussinesq paper units using
 `python AMOCBoussinesq/scripts/export_paper_resilience.py`. Canonical model
 values and provenance remain unchanged; see that model's `PAPERINFO.md` for
-reporting conversions and the illustrative CO2 coordinate. The synthesis now
-selects the versioned CLIMBER-X deep-box bundle at
+reporting conversions and the illustrative CO2 coordinate. The synthesis
+reads the CLIMBER-X analysis bundle at
 `AMOCClimberX/results/deep_readout/resilience_final5000_20261128/`.
-It requires observed 5000-year endpoints for all 1215 grid trajectories and
-displays basin fractions as sampled areas. The CLIMBER-X manuscript figure
-uses the matching final deep-box snapshots; earlier dated bundles are retained.
-Use `--climberx-csv` to select another export; the new bundle's
-`analysis_metadata.json` supplies its scientific provenance.
+It requires observed 5000-year endpoints for all CLIMBER-X grid runs, uses the
+80 perturbed runs per CO2 level (the control run only defines the reference)
+and displays basin fractions as sampled areas. The CLIMBER-X manuscript figure
+uses the same validated snapshots. Use `--climberx-csv` to select another
+export; the bundle's `analysis_metadata.json` supplies its scientific
+provenance. The CLIMBER-X README describes how to rerun the analysis and the
+figure on the HPC.

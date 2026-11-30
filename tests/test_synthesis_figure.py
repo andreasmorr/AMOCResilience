@@ -52,7 +52,7 @@ class ClimberSynthesisTests(unittest.TestCase):
         local = frame.measure.eq("local_resilience")
         np.testing.assert_allclose(frame.loc[local, "value"], raw.loc[local, "value"])
         self.assertTrue(frame.loc[(frame.co2_ppm == 360) & frame.measure.eq("min_critical_shock"), "value"].isna().all())
-        self.assertEqual(frame.attrs["analysis"]["n_grid"], 1215)
+        self.assertEqual(frame.attrs["analysis"]["n_grid"], 1200)
 
     def test_modified_csv_rejected_by_provenance_hash(self):
         self.csv.write_text(self.csv.read_text() + "\n")
