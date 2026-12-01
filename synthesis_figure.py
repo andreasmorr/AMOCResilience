@@ -73,7 +73,7 @@ BASIN_SAMPLE_HALF_WIDTH_PSU = 2.0
 BASIN_SAMPLE_AREA_PSU2 = (2 * BASIN_SAMPLE_HALF_WIDTH_PSU) ** 2
 
 BOX_CSV        = UMBRELLA / "AMOCBox"        / "data" / "paper" / "resilience_vs_co2_boxmodel.csv"
-# The same 3-box sweep (same attractors and seeded initial conditions) with a
+# The same 3-box sweep (same attractors and 100x100 initial-condition grid) with a
 # 5000-year instead of a 100 000-year convergence cutoff, from
 # AMOCBox/scripts/amoc3box_finite_horizon_resilience.jl; dashed lines in (d)-(f)
 # (in (d) identical to the solid line over the displayed range).
@@ -765,7 +765,7 @@ def main() -> None:
         "box_finite_horizon": {
             "csv": str(BOX_FINITE_CSV), "cutoff_years": BOX_FINITE_HORIZON_YEARS,
             "measures": sorted(BOX_FINITE_MEASURES), "style": "dashed 3-box lines in (e)-(f); in (d) identical to the solid line over the displayed range",
-            "definition": "Same attractors and seeded initial conditions as the 100 000-yr sweep; "
+            "definition": "Same attractors and 100x100 initial-condition grid as the 100 000-yr sweep; "
                           "converged only if within 0.05 g/kg of the on state within the cutoff",
         },
         "other_model_values": "Read from the recorded source CSVs; 3-box critical shocks converted to g/kg and basin fractions to (g/kg)^2 for display",
