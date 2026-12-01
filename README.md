@@ -19,7 +19,7 @@ names, and hash-locked sources remain for compatibility and reproducibility.
 | `AMOCBoussinesq/` | Latitude-depth model, certified equilibria, perturbation and local-response experiments |
 | `AMOCClimberX/` | CLIMBER-X experiment setup, HPC workflows, and analysis |
 | `AMOCPlaSim/` | Analysis of existing PlaSim-LSG edge-track and equilibrium output |
-| `paper/` | Independent manuscript repository: `main.tex`, `SI.tex`, bibliography, seven figures |
+| `paper/` | Independent manuscript repository: `main.tex`, `SI.tex`, bibliography, eight figures |
 | `amoc_plot_style.py` | Shared plotting style |
 | `paper_figures.py` | Explicit paper-figure registry, publication helper, synchronization and checks |
 | `synthesis_figure.py` | Cross-model resilience figure and input-hash provenance |
@@ -69,6 +69,7 @@ python AMOCBox/scripts/plotting_paper.py
 python AMOCPlaSim/scripts/plotting_paper.py
 python AMOCBoussinesq/scripts/plotting_paper.py
 python AMOCBoussinesq/scripts/plot_equilibria.py
+python AMOCClimberX/plotting_si_states.py
 python synthesis_figure.py
 python plotting_perturbations.py
 ```
@@ -83,7 +84,13 @@ snapshots. Follow its README's snapshot command to update `climberx_paper.png`
 from the 285/430 ppm grids through model year 5000, then retrieve the figure
 and publish its local copy.
 
-After retrieving remote figure outputs, refresh all seven paper copies:
+The CLIMBER-X supplementary figure (`climberx_si_states.pdf`) is rendered
+locally from a small extract of the 400/430 ppm runs and of the 430 ppm state
+fields. Refresh that extract from the Mac with
+`bash AMOCClimberX/scripts/fetch_si_states_from_foote.sh` (read-only on
+`foote`) before running `plotting_si_states.py`.
+
+After retrieving remote figure outputs, refresh all eight paper copies:
 
 ```sh
 python paper_figures.py sync

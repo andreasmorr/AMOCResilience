@@ -474,6 +474,16 @@ def element_handle(kind: str, label: str | None = None):
                 label or "Initial condition")
     if kind == "trajectory":
         return Line2D([], [], color=COL_NEUTRAL, lw=LW_TRAJ), label or "Trajectory"
+    # Latitude–depth sections (supplement); the constants are defined below.
+    if kind == "streamline_positive":
+        return (Line2D([], [], color=COL_CONTOUR, lw=2 * LW_CONTOUR),
+                label or "Clockwise overturning")
+    if kind == "streamline_negative":
+        return (Line2D([], [], color=COL_CONTOUR, lw=2 * LW_CONTOUR, ls=LS_CONTOUR_NEG),
+                label or "Anticlockwise overturning")
+    if kind == "section":
+        return (Line2D([], [], color=COL_SECTION_MARK, lw=LW_SECTION_MARK, ls=LS_SECTION_MARK),
+                label or "26° N section")
     raise ValueError(f"Unknown legend element: {kind}")
 
 
@@ -551,6 +561,149 @@ def finish_model_figure(fig, axes_top, axes_bottom, titles, xlabel: str, ylabel:
                       xlim=phase_xlim, ylim=phase_ylim)
     label_panels([*axes_top, *axes_bottom])
     add_paper_legend(fig, states, elements)
+
+
+# ---------------------------------------------------------------------------
+# Latitude–depth sections (supplementary state figures)
+# ---------------------------------------------------------------------------
+# The supplementary figures of the Boussinesq and CLIMBER-X states show fields
+# as latitude–depth sections. They share the page width, margins, legend row and
+# annotation size of the model figures, and the helpers below fix their panel
+# geometry, colour bars, streamline contours and in-panel labels.
+
+FIGURE_WIDTH     = LEFT_MARGIN + 2 * PANEL_SIZE + W_GAP + RIGHT_MARGIN   # as the model figures
+SECTION_HEIGHT   = 1.60   # height of a section panel (in)
+SECTION_GAP      = 0.14   # between sections that share a colour bar
+CBAR_WIDTH       = 0.08
+CBAR_PAD         = 0.07
+CBAR_LABEL_SPACE = 0.50   # colour-bar tick labels and label, before the next panel
+SECTION_X_SPACE  = 0.42   # x tick labels + x label below a section row
+LEGEND_ROW_HEIGHT = 0.24  # a single legend row below the panels
+
+COL_CONTOUR      = "#4D4D4D"           # streamlines drawn over a filled field
+LW_CONTOUR       = 0.4
+LS_CONTOUR_NEG   = (0, (3.0, 1.6))
+COL_SECTION_MARK = "#1A1A1A"           # the 26° N readout section
+LS_SECTION_MARK  = (0, (1.0, 1.6))
+LW_SECTION_MARK  = 0.7
+
+# Colour maps: overturning in the state colours (northern sinking blue, as
+# COL_ON; reversed red, as COL_OFF), salinity sequential, anomalies diverging
+# brown (saltier) / green (fresher), all safe for colour-vision deficiencies.
+CMAP_STREAMFUNCTION = "RdBu"
+CMAP_SALINITY       = "viridis"
+CMAP_ANOMALY        = "BrBG_r"
+
+
+def section_row(fig, bottom: float, groups, panel_width: float, *,
+                left: float = LEFT_MARGIN, height: float = SECTION_HEIGHT):
+    """Axes for one row of sections, grouped by the colour bar they share.
+
+    *groups* lists the number of panels per colour bar, e.g. ``(3,)`` or
+    ``(2, 1)``. Positions are in inches from the lower-left figure corner, as in
+    :func:`make_paper_figure`. Returns ``(axes, colour_bar_axes)``.
+    """
+    fig_w, fig_h = fig.get_figwidth(), fig.get_figheight()
+    axes, bars, x = [], [], left
+    for n in groups:
+        for k in range(n):
+            axes.append(fig.add_axes([x / fig_w, bottom / fig_h,
+                                      panel_width / fig_w, height / fig_h]))
+            x += panel_width + (SECTION_GAP if k < n - 1 else 0.0)
+        x += CBAR_PAD
+        bars.append(fig.add_axes([x / fig_w, bottom / fig_h,
+                                  CBAR_WIDTH / fig_w, height / fig_h]))
+        x += CBAR_WIDTH + CBAR_LABEL_SPACE
+    return axes, bars
+
+
+def section_panel_width(groups, *, width: float = FIGURE_WIDTH, left: float = LEFT_MARGIN,
+                        right: float = RIGHT_MARGIN) -> float:
+    """Panel width that fills *width* with the colour-bar groups of :func:`section_row`."""
+    n_panels = sum(groups)
+    fixed = (left + right + sum((n - 1) * SECTION_GAP for n in groups)
+             + len(groups) * (CBAR_PAD + CBAR_WIDTH) + (len(groups) - 1) * CBAR_LABEL_SPACE
+             + 0.40)   # tick labels and label of the last colour bar
+    return (width - fixed) / n_panels
+
+
+def section_centre(axes) -> float:
+    """Horizontal figure fraction at the centre of a panel row (legend anchor)."""
+    return 0.5 * (axes[0].get_position().x0 + axes[-1].get_position().x1)
+
+
+def format_section_axes(axes, *, lat_lim, depth_max: float, lat_ticks, lat_minor=None,
+                        depth_step: float = 1000.0) -> None:
+    """Latitude axis in degrees and depth increasing downwards; only the first panel
+    carries the depth label."""
+    for c, ax in enumerate(axes):
+        ax.set_xlim(*lat_lim)
+        ax.set_ylim(depth_max, 0.0)
+        ax.set_xticks(lat_ticks)
+        if lat_minor is not None:
+            ax.set_xticks(lat_minor, minor=True)
+        ax.xaxis.set_major_formatter(degree_formatter("lat"))
+        ax.yaxis.set_major_locator(mticker.MultipleLocator(depth_step))
+        ax.set_xlabel("Latitude")
+        if c == 0:
+            ax.set_ylabel("Depth (m)")
+        else:
+            ax.tick_params(labelleft=False)
+
+
+def fill_section(ax, x, z, field, levels, cmap, **kwargs):
+    """Filled field without the white seams some PDF renderers show between levels."""
+    shading = ax.contourf(x, z, field, levels=levels, cmap=cmap, **kwargs)
+    try:   # matplotlib >= 3.8: the ContourSet is itself a collection
+        shading.set_edgecolor("face")
+    except AttributeError:
+        for collection in shading.collections:
+            collection.set_edgecolor("face")
+    return shading
+
+
+def draw_streamlines(ax, x, z, psi, step: float, *, limit: float | None = None,
+                     zero: bool = False):
+    """Streamfunction contours every *step*: positive solid, negative dashed.
+
+    The zero contour is drawn only on request, and only inside the domain, so it
+    marks a separating streamline rather than tracing the closed boundary.
+    """
+    psi = np.ma.masked_invalid(np.asarray(psi, float))
+    limit = float(np.nanmax(np.abs(psi))) if limit is None else limit
+    levels = np.arange(step, limit + step / 2, step)
+    if levels.size:
+        ax.contour(x, z, psi, levels=levels, colors=COL_CONTOUR, linewidths=LW_CONTOUR,
+                   linestyles="solid")
+        ax.contour(x, z, psi, levels=-levels[::-1], colors=COL_CONTOUR,
+                   linewidths=LW_CONTOUR, linestyles=[LS_CONTOUR_NEG])
+    if zero:
+        inner = psi[1:-1, 1:-1]
+        ax.contour(np.asarray(x)[1:-1], np.asarray(z)[1:-1], inner, levels=[0.0],
+                   colors=COL_CONTOUR, linewidths=LW_CONTOUR * 1.5, linestyles="solid")
+
+
+def mark_section(ax, latitude: float = 26.0):
+    """Dotted line at the latitude of the AMOC readout."""
+    return ax.axvline(latitude, color=COL_SECTION_MARK, lw=LW_SECTION_MARK,
+                      ls=LS_SECTION_MARK, zorder=4)
+
+
+def annotate_section(ax, text: str, *, loc: str = "lower right"):
+    """Short in-panel label (e.g. the AMOC strength) on a translucent white box."""
+    x, ha = (0.96, "right") if "right" in loc else (0.04, "left")
+    y, va = (0.04, "bottom") if "lower" in loc else (0.96, "top")
+    return ax.text(x, y, text, transform=ax.transAxes, ha=ha, va=va, fontsize=ANNOTATION_SIZE,
+                   zorder=6, bbox=dict(boxstyle="round,pad=0.25", facecolor="white",
+                                       edgecolor="none", alpha=0.85))
+
+
+def section_colorbar(fig, mappable, cax, label: str, ticks=None):
+    bar = fig.colorbar(mappable, cax=cax, ticks=ticks)
+    bar.set_label(label)
+    bar.outline.set_linewidth(0.6)
+    bar.ax.tick_params(width=0.6, length=2.5)
+    return bar
 
 
 def save_paper_figure(fig, path, *, dpi: int = 300) -> tuple[Path, Path]:

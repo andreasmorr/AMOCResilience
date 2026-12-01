@@ -22,6 +22,7 @@ FIGURES = {
     "plasim_paper.png": "AMOCPlaSim/plots/plasim_paper.png",
     "synthesis_figure.png": "plots/synthesis_figure.png",
     "boussinesq_equilibria.pdf": "AMOCBoussinesq/plots/paper/boussinesq_equilibria.pdf",
+    "climberx_si_states.pdf": "AMOCClimberX/plots/climberx_si_states.pdf",
 }
 
 
