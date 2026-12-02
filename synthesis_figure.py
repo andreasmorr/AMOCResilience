@@ -74,9 +74,9 @@ from amoc_plot_style import (
 # ---------------------------------------------------------------------------
 # Layout (inches): 2 rows x 3 columns at the width of the other paper figures
 # ---------------------------------------------------------------------------
-PANEL_HEIGHT = 1.42
-LEFT         = 0.40   # tick labels and y label of the first column
-COL_GAP      = 0.50   # tick labels and y label of the next column
+PANEL_HEIGHT = 1.05   # every y label fits; the longest is set in two lines
+LEFT         = 0.375  # tick labels and y label of the first column
+COL_GAP      = 0.53   # tick labels and (up to two-line) y label of the next column
 RIGHT        = 0.12   # cropped away; sets the cropped width (see below)
 TOP          = 0.19   # panel labels of the top row
 ROW_GAP      = 0.22   # panel labels of the bottom row (top-row CO2 labels hidden)
@@ -201,7 +201,7 @@ PANELS = [
         "min_critical_shock",
         "min_critical_shock",
         "mean_edge_dist",
-        "Minimal critical shock (g/kg)",
+        "Minimal critical\nshock (g/kg)",   # two lines: one is longer than the panel
         "Critical shock",
     ),
 ]
@@ -564,6 +564,7 @@ def _plot_panel(ax, box_measure, bous_measure, cx_measure, plasim_col,
                 ax.annotate(plasim_units, (sub_p["co2_ppm"].values[-1], sub_p[plasim_col].values[-1]),
                             xytext=(5, 0), textcoords="offset points", ha="left", va="center",
                             fontsize=ANNOTATION_SIZE, color=COL_PLASIM)
+                ax.margins(y=0.14)   # headroom for the label beside the top points
 
     # ── Boussinesq line ───────────────────────────────────────────────────
     if df_boussinesq is not None and bous_measure is not None:

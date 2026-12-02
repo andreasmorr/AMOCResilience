@@ -61,7 +61,7 @@
     "/Users/andreasmorr/Projects/AMOCResilience/AMOCClimberX/results/deep_readout/resilience_final5000_20261128/analysis_metadata.json": "60bf3e9a749c9f2e3e5a69757401f3595f4cd77023be5dc770bfb9ce80a96cbe",
     "/Users/andreasmorr/Projects/AMOCResilience/AMOCClimberX/results/deep_readout/resilience_final5000_20261128/run_returns.csv": "1e3027f8d2080ebc7f6e1adb32a6d1b339d639d049d8cba855db4ebf679e72eb"
   },
-  "plot_script_sha256": "ffcc0bdcd237ef0e37cdcdbe9b1e6981bac5cff785cc609b231e330b27201ba2",
+  "plot_script_sha256": "f65037452360413c7e0f0cb5a9c46e34a34d556a1c402777d3e167f890ae3c31",
   "box_experiment": {
     "run_id": "grid100_basins_20261201",
     "package_versions": {
