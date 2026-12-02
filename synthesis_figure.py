@@ -1,10 +1,13 @@
 """
 synthesis_figure.py  –  Cross-model AMOC resilience vs CO2 figure.
 
-Layout: 2 columns × 3 rows.  Top row holds the two model-state panels —
-(a) AMOC strength and (b) the Tropical−Northern equilibrium salinity gradient
-between the two readout boxes — and the four resilience-measure panels (c)–(f)
-fill the lower two rows.  The three panels in each column share a CO2 x-axis.
+Layout: 2 rows × 3 columns at the page width, all panels on one CO2 axis,
+lettered down the columns. The first column describes the on-state
+equilibrium: (a) AMOC strength above (b) the Tropical−Northern equilibrium
+salinity gradient between the two readout boxes. The second holds the return
+time scales, (c) local resilience above (d) convergence time, and the third
+the basin geometry, (e) basin volume above (f) minimal critical shock. The
+panel letters keep the order of the earlier 3 × 2 layout.
 
 Salinity-gradient sources: Boussinesq and CLIMBER-X carry it as the
 "salinity_gradient" measure in their resilience CSVs; the box model and PlaSim
@@ -63,10 +66,45 @@ from paper_figures import publish_paper_figure
 from amoc_plot_style import (
     COL_BOX,
     COL_BOUS, COL_CLIMBERX, COL_PLASIM,
-    apply_style, add_panel_label,
+    FIGURE_WIDTH, LW_TRAJ,
+    ANNOTATION_SIZE,
+    apply_style, add_panel_label, save_paper_figure,
 )
 
-FIGURE_WIDTH = 6.30   # inches (single-column \textwidth: A4, 2.5 cm margins)
+# ---------------------------------------------------------------------------
+# Layout (inches): 2 rows x 3 columns at the width of the other paper figures
+# ---------------------------------------------------------------------------
+PANEL_HEIGHT = 1.42
+LEFT         = 0.40   # tick labels and y label of the first column
+COL_GAP      = 0.50   # tick labels and y label of the next column
+RIGHT        = 0.12   # cropped away; sets the cropped width (see below)
+TOP          = 0.19   # panel labels of the top row
+ROW_GAP      = 0.22   # panel labels of the bottom row (top-row CO2 labels hidden)
+BOTTOM       = 0.35   # CO2 tick labels and the single CO2 label
+LEGEND_SPACE = 0.36   # two legend rows
+PANEL_WIDTH  = (FIGURE_WIDTH - LEFT - 2 * COL_GAP - RIGHT) / 3
+# Saved figures are cropped to their content and included at \textwidth. These
+# margins crop this figure to the width of the model figures (6.18-6.24 in), so
+# its 7-8 pt text appears at the same size on the page.
+
+CO2_XLIM  = (250.0, 940.0)
+CO2_TICKS = (300, 500, 700, 900)   # labelled; minor ticks every 100 ppm
+
+# Lines and markers for panels about half as wide as in the 3 x 2 layout.
+LW_MODEL        = LW_TRAJ   # model curves, as the trajectories of the model figures
+# CLIMBER-X reference states: circles (modern) and diamonds (strong) of equal
+# area, so neither series looks emphasised (a diamond of size 2.3 covers the
+# area of a circle of size 2.6).
+MS_CX_MODERN    = 2.6       # points
+MS_CX_STRONG    = 2.3
+MS_PLASIM       = 5.0       # PlaSim-LSG triangles (points)
+END_MARKER_AREA = 20        # crosses on the last on-state points in (a) (points^2)
+END_MARKER_LW   = 1.0
+ARROW_LW        = 1.0
+ARROW_SCALE     = 7
+# PlaSim-LSG measures local resilience in other units (inverse width of the
+# equilibrium fluctuations). In that panel its triangles are hollow and labelled.
+PLASIM_OTHER_UNITS = {"local_resilience": r"PlaSim-LSG: (10$^{-3}$ g/kg)$^{-1}$"}
 
 # All basin fractions refer to the same +/-2 g/kg square in two coordinates.
 BASIN_SAMPLE_HALF_WIDTH_PSU = 2.0
@@ -381,21 +419,15 @@ def load_plasim_salinity_gradient() -> pd.DataFrame | None:
 
 
 def _mark_line_end(ax, sub, color):
-    """Hollow circle marking the last plotted on-state point.
+    """Cross on the last plotted on-state point, where the line ends.
 
-    The marker is offset to the right by half its width (its radius) and down by
-    half its diameter (its radius) via a points-based transform, so the shift is
-    independent of the data scaling."""
+    A cross rather than a ring: hollow rings mark state neighbourhoods in the
+    model figures."""
     if sub is None or sub.empty:
         return
-    from matplotlib.transforms import offset_copy
-    marker_size = 45                      # points**2
-    dx_pt = (marker_size ** 0.5) / 2.0    # half the marker width (= radius), in points
-    trans = offset_copy(ax.transData, fig=ax.figure, x=dx_pt, y=-dx_pt, units="points")
     ax.scatter(
         [sub["co2_ppm"].values[-1]], [sub["value"].values[-1]],
-        facecolors="none", edgecolors=color, s=marker_size, linewidths=1.3,
-        zorder=6, transform=trans,
+        marker="x", color=color, s=END_MARKER_AREA, linewidths=END_MARKER_LW, zorder=6,
     )
 
 
@@ -412,7 +444,7 @@ def _add_up_arrow(ax, x, y, color, gap_frac=0.02, length_frac=0.13):
     span = new_top - bottom
     ax.annotate(
         "", xy=(x, y + (gap_frac + length_frac) * span), xytext=(x, y + gap_frac * span),
-        arrowprops=dict(arrowstyle="-|>", color=color, lw=1.5, mutation_scale=9,
+        arrowprops=dict(arrowstyle="-|>", color=color, lw=ARROW_LW, mutation_scale=ARROW_SCALE,
                         shrinkA=0, shrinkB=0),
         zorder=6,
     )
@@ -421,10 +453,10 @@ def _add_up_arrow(ax, x, y, color, gap_frac=0.02, length_frac=0.13):
 def _plot_panel(ax, box_measure, bous_measure, cx_measure, plasim_col,
                 ylabel, panel_title, df_box, df_plasim, df_boussinesq, df_climberx,
                 xlabel=False, mark_line_ends=False, box_drop_n=1, box_arrow=False,
-                df_box_finite=None):
+                df_box_finite=None, plasim_units=None):
     """Plot a single resilience-measure panel onto *ax*.
 
-    When *mark_line_ends* is True, a hollow circle is drawn at the final point of
+    When *mark_line_ends* is True, a cross is drawn at the final point of
     the 3-box and Boussinesq lines. For the 3-box model it marks the endpoint
     approaching the AMOC-on bifurcation; for Boussinesq it marks the last
     verified stable ON state, not a certified bifurcation.
@@ -441,7 +473,10 @@ def _plot_panel(ax, box_measure, bous_measure, cx_measure, plasim_col,
     the measures in BOX_FINITE_MEASURES it is drawn as a dashed line at those
     CO2 levels of the solid 3-box line where it is defined. Both CSVs give the
     mean convergence time over the initial conditions that converge to the on
-    state (AMOCBox/src/resilience_sweep.jl, paper_measure_curve)."""
+    state (AMOCBox/src/resilience_sweep.jl, paper_measure_curve).
+
+    *plasim_units* labels PlaSim values that are measured in other units than
+    the panel's axis: the triangles are then hollow, with this label beside them."""
 
     box_tail = slice(None, -box_drop_n) if box_drop_n > 0 else slice(None)
     arrow_at = None
@@ -466,7 +501,7 @@ def _plot_panel(ax, box_measure, bous_measure, cx_measure, plasim_col,
                 sub["co2_ppm"].values,
                 sub["value"].values,
                 color=COL_BOX,
-                lw=1.5,
+                lw=LW_MODEL,
                 label="3-box model",
                 zorder=2,
             )
@@ -488,7 +523,7 @@ def _plot_panel(ax, box_measure, bous_measure, cx_measure, plasim_col,
                 sub_f = sub_f[shown]
                 if not sub_f.empty:
                     ax.plot(sub_f["co2_ppm"].values, sub_f["value"].values, color=COL_BOX,
-                            lw=1.5, ls=LS_BOX_FINITE, label=BOX_FINITE_LABEL, zorder=2)
+                            lw=LW_MODEL, ls=LS_BOX_FINITE, label=BOX_FINITE_LABEL, zorder=2)
         else:
             # Try without attractor filter (e.g. amoc_strength_sv)
             sub_all = df_box[df_box["measure"] == box_measure].sort_values("co2_ppm").iloc[box_tail]
@@ -497,7 +532,7 @@ def _plot_panel(ax, box_measure, bous_measure, cx_measure, plasim_col,
                     sub_all["co2_ppm"].values,
                     sub_all["value"].values,
                     color=COL_BOX,
-                    lw=1.5,
+                    lw=LW_MODEL,
                     label="3-box model",
                     zorder=2,
                 )
@@ -512,17 +547,23 @@ def _plot_panel(ax, box_measure, bous_measure, cx_measure, plasim_col,
             subset=["co2_ppm", plasim_col]
         )
         if not sub_p.empty:
+            hollow = plasim_units is not None
             ax.scatter(
                 sub_p["co2_ppm"].values,
                 sub_p[plasim_col].values,
-                color=COL_PLASIM,
+                facecolors="none" if hollow else COL_PLASIM,
                 marker="^",
-                s=50,
+                s=MS_PLASIM ** 2,
                 zorder=5,
                 label="PlaSim-LSG",
-                edgecolors="white",
-                linewidths=0.5,
+                edgecolors=COL_PLASIM if hollow else "white",
+                linewidths=0.8 if hollow else 0.4,
             )
+            if hollow:
+                # Beside the highest-CO2 point, in the PlaSim colour.
+                ax.annotate(plasim_units, (sub_p["co2_ppm"].values[-1], sub_p[plasim_col].values[-1]),
+                            xytext=(5, 0), textcoords="offset points", ha="left", va="center",
+                            fontsize=ANNOTATION_SIZE, color=COL_PLASIM)
 
     # ── Boussinesq line ───────────────────────────────────────────────────
     if df_boussinesq is not None and bous_measure is not None:
@@ -535,7 +576,7 @@ def _plot_panel(ax, box_measure, bous_measure, cx_measure, plasim_col,
                 sub_b["co2_ppm"].values,
                 sub_b["value"].values,
                 color=COL_BOUS,
-                lw=1.5,
+                lw=LW_MODEL,
                 label="Boussinesq model",
                 zorder=3,
             )
@@ -547,19 +588,19 @@ def _plot_panel(ax, box_measure, bous_measure, cx_measure, plasim_col,
     # reference "modern" state up to 330 ppm and the "strong" state from
     # 345 ppm onward (attractor column set by export_resilience_csv.py).
     # The two regimes describe different attractors, so they are drawn as two
-    # separate series (circles vs stars) and are NOT connected across the gap.
+    # separate series (circles vs diamonds) and are NOT connected across the gap.
     if df_climberx is not None and cx_measure is not None:
         sub_cx = df_climberx[df_climberx["measure"] == cx_measure]
         for state, marker, ms, lbl in (
-            ("modern", "o", 4, "CLIMBER-X (modern)"),
-            ("strong", "*", 7, "CLIMBER-X (strong)"),
+            ("modern", "o", MS_CX_MODERN, "CLIMBER-X (modern)"),
+            ("strong", "D", MS_CX_STRONG, "CLIMBER-X (strong)"),
         ):
             s = sub_cx[sub_cx["attractor"] == state].sort_values("co2_ppm")
             if s.empty:
                 continue
             ax.plot(
                 s["co2_ppm"].values, s["value"].values,
-                color=COL_CLIMBERX, lw=1.5, marker=marker, markersize=ms,
+                color=COL_CLIMBERX, lw=LW_MODEL, marker=marker, markersize=ms,
                 zorder=4, label=lbl,
             )
 
@@ -601,20 +642,21 @@ def main() -> None:
     plasim_sal_df = load_plasim_salinity_gradient()
 
     # ── Build figure ─────────────────────────────────────────────────────────
-    # Layout: 2 columns × 3 rows.  Top row holds the two model-state panels —
-    # (a) AMOC strength and (b) the Tropical−Northern salinity gradient — and the
-    # four resilience-measure panels (c)–(f) fill the two lower rows.  The three
-    # panels in each column share an x-axis (CO2 concentration).
-    from matplotlib.gridspec import GridSpec
+    # 2 rows x 3 columns, lettered down the columns (see the module docstring):
+    # (a) AMOC strength / (b) salinity gradient, (c) local resilience /
+    # (d) convergence time, (e) basin volume / (f) critical shock. All panels
+    # share one CO2 axis, labelled once.
+    import matplotlib.ticker as mticker
+    from matplotlib.lines import Line2D
 
-    ncols = 2
-    nrows_total = 3
+    height = TOP + 2 * PANEL_HEIGHT + ROW_GAP + BOTTOM + LEGEND_SPACE
+    fig = plt.figure(figsize=(FIGURE_WIDTH, height))
+    gs = fig.add_gridspec(
+        2, 3, left=LEFT / FIGURE_WIDTH, right=1 - RIGHT / FIGURE_WIDTH,
+        bottom=(LEGEND_SPACE + BOTTOM) / height, top=1 - TOP / height,
+        wspace=COL_GAP / PANEL_WIDTH, hspace=ROW_GAP / PANEL_HEIGHT)
 
-    fig = plt.figure(figsize=(FIGURE_WIDTH, 5.9), layout="constrained")
-    gs  = GridSpec(nrows_total, ncols, figure=fig,
-                   height_ratios=[1.0, 1.0, 1.0])
-
-    # ── Top row: AMOC strength (a) and salinity gradient (b) ─────────────────
+    # ── First column: AMOC strength (a) above salinity gradient (b) ──────────
     ax_amoc = fig.add_subplot(gs[0, 0])
     _plot_panel(
         ax_amoc,
@@ -624,10 +666,10 @@ def main() -> None:
         mark_line_ends=True,
         box_drop_n=0,  # The off-state 910 ppm row is already excluded by its label.
     )
-    ax_amoc.margins(y=0.08)  # Leave room for the offset endpoint circles.
+    ax_amoc.margins(y=0.08)  # Leave room for the endpoint crosses.
     add_panel_label(ax_amoc, "(a)")
 
-    ax_sal = fig.add_subplot(gs[0, 1])
+    ax_sal = fig.add_subplot(gs[1, 0], sharex=ax_amoc)
     _plot_panel(
         ax_sal,
         "salinity_gradient", "salinity_gradient", "salinity_gradient", "salinity_gradient",
@@ -639,12 +681,7 @@ def main() -> None:
     )
     add_panel_label(ax_sal, "(b)")
 
-    # Hide the top-row tick labels; the shared x-axis is labelled on the bottom row.
-    col_top = {0: ax_amoc, 1: ax_sal}
-    for ax in col_top.values():
-        plt.setp(ax.get_xticklabels(), visible=False)
-
-    # ── Rows 1-2: the four resilience-measure panels, shared x per column ─────
+    # ── Second and third columns: (c)/(d) and (e)/(f) ────────────────────────
     # How many trailing box-model points to omit per measure: local resilience,
     # basin volume and critical shock show every on-state point (0) -- through
     # 903 ppm for local resilience, and through 906.64 ppm for basin volume and
@@ -659,54 +696,66 @@ def main() -> None:
     # Measures whose truncated box-model curve gets an upward arrow signalling
     # the omitted near-bifurcation increase.
     BOX_ARROW = {"mean_convergence_time"}
+    positions = [(0, 1), (1, 1), (0, 2), (1, 2)]   # (c), (d), (e), (f)
     panel_labels = ["(c)", "(d)", "(e)", "(f)"]
+    axes = [ax_amoc, ax_sal]
+    top_row = [ax_amoc]
     for panel_idx, (box_measure, bous_measure, cx_measure, plasim_col, ylabel, panel_title) in enumerate(PANELS):
-        row = 1 + panel_idx // ncols
-        col = panel_idx % ncols
-        is_bottom_row = (row == nrows_total - 1)
-
-        ax = fig.add_subplot(gs[row, col], sharex=col_top[col])
-
+        row, col = positions[panel_idx]
+        ax = fig.add_subplot(gs[row, col], sharex=ax_amoc)
         _plot_panel(
             ax,
             box_measure, bous_measure, cx_measure, plasim_col,
             ylabel, panel_title,
             df_box, df_plasim, df_boussinesq, df_climberx,
-            xlabel=is_bottom_row,
+            xlabel=(row, col) == (1, 1),   # one CO2 label, centred below the figure
             box_drop_n=BOX_DROP_N.get(box_measure, 1),
             box_arrow=(box_measure in BOX_ARROW),
             df_box_finite=df_box_finite,
+            plasim_units=PLASIM_OTHER_UNITS.get(box_measure),
         )
         if box_measure == "basin_stability":
             ax.set_yticks(np.linspace(0, BASIN_SAMPLE_AREA_PSU2, 5))
-        if not is_bottom_row:
-            plt.setp(ax.get_xticklabels(), visible=False)
-
         add_panel_label(ax, panel_labels[panel_idx])
+        axes.append(ax)
+        if row == 0:
+            top_row.append(ax)
 
-    # Shared legend – placed below figure
-    from matplotlib.lines import Line2D
+    # Shared CO2 axis: labelled ticks on the bottom row only.
+    ax_amoc.set_xlim(*CO2_XLIM)
+    ax_amoc.xaxis.set_major_locator(mticker.FixedLocator(CO2_TICKS))
+    ax_amoc.xaxis.set_minor_locator(mticker.MultipleLocator(100))
+    for ax in top_row:
+        ax.tick_params(labelbottom=False)
+    fig.align_ylabels(axes)
+
+    # Model legend below the panels: one column per model in manuscript order,
+    # with each model's variants stacked (blank entries keep the columns).
+    blank = Line2D([], [], lw=0, alpha=0)
     legend_elements = [
-        Line2D([0], [0], color=COL_BOX,      lw=1.5, label="3-box model"),
-        Line2D([0], [0], color=COL_BOX,      lw=1.5, ls=LS_BOX_FINITE, label=BOX_FINITE_LABEL),
-        Line2D([0], [0], color=COL_BOUS,     lw=1.5, label="Boussinesq model"),
-        Line2D([0], [0], color=COL_CLIMBERX, lw=1.5, marker="o", markersize=4, label="CLIMBER-X (modern)"),
-        Line2D([0], [0], color=COL_CLIMBERX, lw=1.5, marker="*", markersize=7, label="CLIMBER-X (strong)"),
-        Line2D([0], [0], color=COL_PLASIM,   lw=0,   marker="^", markersize=7,
-               markeredgecolor="white", markeredgewidth=0.5, label="PlaSim-LSG"),
+        Line2D([0], [0], color=COL_BOX, lw=LW_MODEL, label="3-box model"),
+        Line2D([0], [0], color=COL_BOX, lw=LW_MODEL, ls=LS_BOX_FINITE, label=BOX_FINITE_LABEL),
+        Line2D([0], [0], color=COL_BOUS, lw=LW_MODEL, label="Boussinesq model"),
+        blank,
+        Line2D([0], [0], color=COL_CLIMBERX, lw=LW_MODEL, marker="o", markersize=MS_CX_MODERN,
+               label="CLIMBER-X (modern)"),
+        Line2D([0], [0], color=COL_CLIMBERX, lw=LW_MODEL, marker="D", markersize=MS_CX_STRONG,
+               label="CLIMBER-X (strong)"),
+        Line2D([0], [0], color=COL_PLASIM, lw=0, marker="^", markersize=MS_PLASIM,
+               markeredgecolor="white", markeredgewidth=0.4, label="PlaSim-LSG"),
+        blank,
     ]
-    try:   # matplotlib >= 3.7: constrained layout reserves room for the legend
-        fig.legend(handles=legend_elements, loc="outside lower center", ncol=3)
-    except ValueError:
-        fig.legend(handles=legend_elements, loc="upper center",
-                   bbox_to_anchor=(0.5, 0.0), ncol=3)
+    centre = 0.5 * (min(ax.get_position().x0 for ax in axes)
+                    + max(ax.get_position().x1 for ax in axes))
+    fig.legend(handles=legend_elements, labels=[h.get_label() if h is not blank else ""
+                                                for h in legend_elements],
+               loc="center", ncol=4, bbox_to_anchor=(centre, 0.5 * LEGEND_SPACE / height),
+               borderpad=0.1)
 
     climber_analysis = df_climberx.attrs["analysis"]
 
     out_path = args.output.resolve().with_suffix(".png")
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(out_path, dpi=300, bbox_inches="tight")
-    fig.savefig(out_path.with_suffix(".pdf"), bbox_inches="tight")
+    save_paper_figure(fig, out_path)   # PNG at 300 dpi and vector PDF, cropped to content
     sources = [BOX_CSV, BOX_FINITE_CSV, PLASIM_CSV, BOUSSINESQ_CSV, CLIMBERX_CSV,
                UMBRELLA / "amoc_plot_style.py"]
     sources += sorted(BOX_PAPER_DIR.glob("attractors_*ppm.csv"))
@@ -732,11 +781,11 @@ def main() -> None:
             "package_versions": box_metadata.get("package_versions", {}),
             "provenance": str(box_provenance),
         },
-        "layout": "2-column, 3-row panels in the shared paper design (amoc_plot_style.py); panel labels outside the axes, model legend below",
+        "layout": "2 rows x 3 columns on one CO2 axis, lettered down the columns: (a, b) on-state equilibrium, (c, d) return time scales, (e, f) basin geometry; shared paper design (amoc_plot_style.py), panel labels outside the axes, model legend below",
         "boussinesq_units": "Converted paper values share the existing axes; native values retained in input CSV",
         "boussinesq_conversion_provenance": str(conversion_provenance),
         "boussinesq_transport_mapping": conversion_metadata.get("transport_mapping", {}),
-        "amoc_endpoint_circles": {
+        "amoc_endpoint_crosses": {
             "3-box": "Last plotted ON point approaching the AMOC-on bifurcation",
             "Boussinesq": "Last verified stable ON state; not a certified bifurcation",
         },

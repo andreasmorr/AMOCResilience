@@ -16,6 +16,11 @@ their complete drawing grammar through the helpers below:
                         states=[("On state", "on"), ("Off state", "off")])
     save_paper_figure(fig, path)
 
+While a model figure is drawn, these helpers also record what they draw.
+save_paper_figure() writes that record beside the PNG as "<name>.panels.npz",
+and combined_model_figure.py redraws the four records as one figure (see
+"Panel records" below).
+
 Design rules (following the Copernicus/EGU figure guidelines):
   * Colours are safe for colour-vision deficiencies and each has one job:
     blue/red/wine mark AMOC states, the four trajectory colours only identify
@@ -31,7 +36,13 @@ Design rules (following the Copernicus/EGU figure guidelines):
 """
 from __future__ import annotations
 
+import hashlib
+import io
+import json
+import os
 from pathlib import Path
+import tempfile
+import zipfile
 
 import matplotlib
 import matplotlib.colors as mcolors
@@ -169,12 +180,17 @@ COL_NEUTRAL = "#595959"
 COL_ZERO    = "#B8B8B8"   # 0 Sv reference line
 COL_SAMPLED_EDGE = "#8C8C8C"   # frame of a sampled perturbation window
 
-# Synthesis figure: one identity colour per model. All pairs stay >= 12 ΔE
-# apart under protan/deutan simulation; CLIMBER-X and PlaSim also carry markers.
-COL_BOX      = "#2166AC"   # blue   – 3-box model
-COL_BOUS     = "#7B3F00"   # brown  – Boussinesq
-COL_CLIMBERX = "#4D0099"   # purple – CLIMBER-X
-COL_PLASIM   = "#D95F02"   # orange – PlaSim-LSG
+# Synthesis figure: one identity colour per model, in hues that carry no other
+# meaning in the paper. Hue gives the model class: green for the idealised
+# models, magenta-purple for the Earth system models; the first model of each
+# pair in the manuscript is the lighter shade. Same simulation as above: the
+# four colours stay >= 21 ΔE apart under normal, protan and deutan vision,
+# >= 14 ΔE from every state colour and >= 12 ΔE from every trajectory colour,
+# with hues >= 44° from the state hues. CLIMBER-X and PlaSim also carry markers.
+COL_BOX      = "#71A428"   # light green   – 3-box model
+COL_BOUS     = "#42601D"   # dark green    – Boussinesq
+COL_CLIMBERX = "#A769D0"   # light magenta – CLIMBER-X
+COL_PLASIM   = "#52187E"   # dark magenta  – PlaSim-LSG
 
 # ---------------------------------------------------------------------------
 # Line and marker styles
@@ -266,6 +282,11 @@ def make_paper_figure(
         fx(left_margin + (ncols * panel_size + (ncols - 1) * w_gap) / 2),
         fy(legend_height / 2),
     )
+    # Record the drawing for the combined model figure (see "Panel records").
+    fig._amoc_panels = _PanelRecorder(ncols)
+    for c in range(ncols):
+        axes_top[c]._amoc_slot = f"top{c}"
+        axes_bottom[c]._amoc_slot = f"bottom{c}"
     return fig, axes_top, axes_bottom
 
 
@@ -315,19 +336,22 @@ def plot_amoc_timeseries(ax, time, amoc, color, *, lw: float = LW_TRAJ,
                          alpha: float = 1.0, zorder: float = 3):
     """One AMOC(t) trajectory in the time-series row."""
     (line,) = ax.plot(time, amoc, color=color, lw=lw, alpha=alpha, zorder=zorder)
+    _record(ax, "timeseries", x=time, y=amoc, color=color, lw=lw, alpha=alpha, zorder=zorder)
     return line
 
 
-def plot_equilibrium_level(ax, value: float, color: str):
+def plot_equilibrium_level(ax, value: float, color: str, *, lw: float = LW_EQUIL):
     """Dashed horizontal line at an equilibrium AMOC strength.
 
     Drawn above the trajectories, so it stays visible where they converge on it.
     """
-    return ax.axhline(value, color=color, lw=LW_EQUIL, ls=LS_EQUIL,
+    _record(ax, "equilibrium", value=value, color=color, lw=lw)
+    return ax.axhline(value, color=color, lw=lw, ls=LS_EQUIL,
                       alpha=ALPHA_EQUIL, zorder=4)
 
 
-def plot_basin_map(ax, x, y, labels, fills, *, outline: bool = True):
+def plot_basin_map(ax, x, y, labels, fills, *, outline: bool = True,
+                   outline_lw: float = 0.5):
     """Shade sampled initial conditions by outcome.
 
     *x*, *y* are the 1-D cell-centre coordinates (g/kg) of the sampling grid and
@@ -336,6 +360,8 @@ def plot_basin_map(ax, x, y, labels, fills, *, outline: bool = True):
     With *outline*, a thin frame marks the edge of the sampled window, so
     unsampled parts of a shared axis read as such.
     """
+    _record(ax, "basin", x=x, y=y, labels=labels, fills=list(fills), outline=outline,
+            outline_lw=outline_lw)
     labels = np.asarray(labels, dtype=float)
     labels = np.where(labels < 0, np.nan, labels)
     cmap = mcolors.ListedColormap(list(fills))
@@ -346,7 +372,7 @@ def plot_basin_map(ax, x, y, labels, fills, *, outline: bool = True):
     if outline:
         x0, x1, y0, y1 = grid_extent(x, y)
         ax.add_patch(Rectangle((x0, y0), x1 - x0, y1 - y0, fill=False,
-                               edgecolor=COL_SAMPLED_EDGE, lw=0.5, zorder=1))
+                               edgecolor=COL_SAMPLED_EDGE, lw=outline_lw, zorder=1))
     return mesh
 
 
@@ -370,27 +396,54 @@ def union_limits(extents, pad: float = PHASE_PAD_PSU):
 
 
 def plot_phase_trajectory(ax, x, y, color, *, lw: float = LW_TRAJ_PHASE,
-                          alpha: float = 1.0, start: bool = True, zorder: float = 3):
+                          alpha: float = 1.0, start: bool = True, zorder: float = 3,
+                          ic_size: float = IC_SIZE, ic_edge_lw: float = IC_EDGE_LW):
     """Trajectory in the salinity plane, with its initial condition marked."""
     x, y = np.asarray(x), np.asarray(y)
+    _record(ax, "phase", x=x, y=y, color=color, lw=lw, alpha=alpha, start=start,
+            zorder=zorder, ic_size=ic_size, ic_edge_lw=ic_edge_lw)
     (line,) = ax.plot(x, y, color=color, lw=lw, alpha=alpha, zorder=zorder)
     if start:
-        ax.scatter([x[0]], [y[0]], s=IC_SIZE, color=color, zorder=5,
-                   edgecolors=IC_EDGE_COLOR, linewidths=IC_EDGE_LW)
+        ax.scatter([x[0]], [y[0]], s=ic_size, color=color, zorder=5,
+                   edgecolors=IC_EDGE_COLOR, linewidths=ic_edge_lw)
     return line
 
 
-def plot_neighbourhood(ax, centre, radius: float, color: str, *, zorder: float = 4):
-    """Circular state neighbourhood (radius in g/kg) in the salinity plane."""
+def plot_neighbourhood(ax, centre, radius: float, color: str, *, zorder: float = 4,
+                       lw: float = LW_ATTRACTOR, min_radius_pt: float | None = None):
+    """Circular state neighbourhood (radius in g/kg) in the salinity plane.
+
+    With *min_radius_pt*, a neighbourhood smaller than that on the page is
+    drawn as a ring of this radius in points instead (for small panels, where
+    the true circle would shrink to a dot). Call it after the axes limits are
+    fixed. Returns the line; its ``enlarged`` attribute tells which was drawn.
+    """
+    _record(ax, "neighbourhood", centre=[float(centre[0]), float(centre[1])],
+            radius=radius, color=color, zorder=zorder, lw=lw)
+    rx = ry = radius
+    enlarged = False
+    if min_radius_pt is not None:
+        (x0, x1), (y0, y1) = ax.get_xlim(), ax.get_ylim()
+        bbox = ax.get_position()
+        width_pt = bbox.width * ax.figure.get_figwidth() * 72.0
+        height_pt = bbox.height * ax.figure.get_figheight() * 72.0
+        if radius * width_pt / abs(x1 - x0) < min_radius_pt:
+            rx = min_radius_pt * abs(x1 - x0) / width_pt
+            ry = min_radius_pt * abs(y1 - y0) / height_pt
+            enlarged = True
     theta = np.linspace(0.0, 2.0 * np.pi, 200)
-    return ax.plot(centre[0] + radius * np.cos(theta), centre[1] + radius * np.sin(theta),
-                   color=color, lw=LW_ATTRACTOR, ls=LS_ATTRACTOR,
+    line = ax.plot(centre[0] + rx * np.cos(theta), centre[1] + ry * np.sin(theta),
+                   color=color, lw=lw, ls=LS_ATTRACTOR,
                    alpha=ALPHA_ATTRACTOR, zorder=zorder)[0]
+    line.enlarged = enlarged
+    return line
 
 
-def plot_region_outline(ax, x, y, color: str, *, zorder: float = 4):
+def plot_region_outline(ax, x, y, color: str, *, zorder: float = 4,
+                        lw: float = LW_ATTRACTOR):
     """Closed outline of a fitted state region (e.g. a covariance ellipse)."""
-    return ax.plot(x, y, color=color, lw=LW_ATTRACTOR, ls=LS_ATTRACTOR,
+    _record(ax, "region", x=x, y=y, color=color, zorder=zorder, lw=lw)
+    return ax.plot(x, y, color=color, lw=lw, ls=LS_ATTRACTOR,
                    alpha=ALPHA_ATTRACTOR, zorder=zorder)[0]
 
 
@@ -451,29 +504,35 @@ STATE_KEYS = {
 }
 
 
-def state_handle(color: str, fill: str | None = None) -> Patch:
+def state_handle(color: str, fill: str | None = None, *, line_scale: float = 1.0) -> Patch:
     """Legend key of a state: its basin fill framed in its line colour."""
     return Patch(facecolor=fill if fill is not None else tint(color),
-                 edgecolor=color, linewidth=LW_ATTRACTOR)
+                 edgecolor=color, linewidth=LW_ATTRACTOR * line_scale)
 
 
-def element_handle(kind: str, label: str | None = None):
-    """Legend key and default text for a symbol whose meaning is state-independent."""
+def element_handle(kind: str, label: str | None = None, *, line_scale: float = 1.0,
+                   marker_scale: float = 1.0):
+    """Legend key and default text for a symbol whose meaning is state-independent.
+
+    *line_scale* and *marker_scale* (marker area) match the keys to figures
+    drawn with thinner lines and smaller markers, such as the combined figure.
+    """
+    ls, ms = line_scale, np.sqrt(marker_scale)
     if kind == "equilibrium":
-        return (Line2D([], [], color=COL_NEUTRAL, lw=LW_EQUIL, ls=LS_EQUIL),
+        return (Line2D([], [], color=COL_NEUTRAL, lw=LW_EQUIL * ls, ls=LS_EQUIL),
                 label or "Equilibrium AMOC strength")
     if kind == "neighbourhood":
-        return (Line2D([], [], color=COL_NEUTRAL, lw=0, marker="o", markersize=5.5,
-                       markerfacecolor="none", markeredgewidth=LW_ATTRACTOR),
+        return (Line2D([], [], color=COL_NEUTRAL, lw=0, marker="o", markersize=5.5 * ms,
+                       markerfacecolor="none", markeredgewidth=LW_ATTRACTOR * ls),
                 label or "0.05 g/kg neighbourhood")
     if kind == "region":
-        return Line2D([], [], color=COL_NEUTRAL), label or "State region"
+        return Line2D([], [], color=COL_NEUTRAL, lw=LW_ATTRACTOR * ls), label or "State region"
     if kind == "initial":
-        return (Line2D([], [], color=COL_NEUTRAL, lw=0, marker="o", markersize=4.5,
-                       markeredgecolor=IC_EDGE_COLOR, markeredgewidth=IC_EDGE_LW),
+        return (Line2D([], [], color=COL_NEUTRAL, lw=0, marker="o", markersize=4.5 * ms,
+                       markeredgecolor=IC_EDGE_COLOR, markeredgewidth=IC_EDGE_LW * ls),
                 label or "Initial condition")
     if kind == "trajectory":
-        return Line2D([], [], color=COL_NEUTRAL, lw=LW_TRAJ), label or "Trajectory"
+        return Line2D([], [], color=COL_NEUTRAL, lw=LW_TRAJ * ls), label or "Trajectory"
     # Latitude–depth sections (supplement); the constants are defined below.
     if kind == "streamline_positive":
         return (Line2D([], [], color=COL_CONTOUR, lw=2 * LW_CONTOUR),
@@ -495,7 +554,7 @@ class _EllipseHandler:
         w, h = handlebox.width, handlebox.height
         patch = Ellipse((x0 + w / 2, y0 + h / 2), w * 0.8, h * 1.1,
                         facecolor="none", edgecolor=orig_handle.get_color(),
-                        lw=LW_ATTRACTOR, transform=handlebox.get_transform())
+                        lw=orig_handle.get_linewidth(), transform=handlebox.get_transform())
         handlebox.add_artist(patch)
         return patch
 
@@ -503,21 +562,23 @@ class _EllipseHandler:
 LEGEND_ROW_SPACING = 0.19   # inches between the state row and the symbol row
 
 
-def _legend_entries(states, elements):
+def _legend_entries(states, elements, line_scale: float = 1.0, marker_scale: float = 1.0):
     state_entries, element_entries, handler_map = [], [], {}
     for label, key in states:
         color, fill = STATE_KEYS[key] if isinstance(key, str) else key
-        state_entries.append((state_handle(color, fill), label))
+        state_entries.append((state_handle(color, fill, line_scale=line_scale), label))
     for element in elements:
         kind, label = (element, None) if isinstance(element, str) else element
-        handle, text = element_handle(kind, label)
+        handle, text = element_handle(kind, label, line_scale=line_scale,
+                                      marker_scale=marker_scale)
         if kind == "region":
             handler_map[handle] = _EllipseHandler()
         element_entries.append((handle, text))
     return state_entries, element_entries, handler_map
 
 
-def add_paper_legend(fig, states=(), elements=(), *, anchor=None, single_row: bool = False):
+def add_paper_legend(fig, states=(), elements=(), *, anchor=None, single_row: bool = False,
+                     line_scale: float = 1.0, marker_scale: float = 1.0):
     """Legend below the panels: state colours in one row, symbols in a second.
 
     *states*: ``(label, key)`` pairs, key in :data:`STATE_KEYS` or a
@@ -526,7 +587,8 @@ def add_paper_legend(fig, states=(), elements=(), *, anchor=None, single_row: bo
     the colours mean" and "what the symbols mean" is the same in every
     model figure. With *single_row*, all entries share one row.
     """
-    state_entries, element_entries, handler_map = _legend_entries(states, elements)
+    state_entries, element_entries, handler_map = _legend_entries(
+        states, elements, line_scale, marker_scale)
     if anchor is None:
         anchor = getattr(fig, "_amoc_legend_anchor", (0.5, 0.02))
     rows = ([state_entries + element_entries] if single_row
@@ -561,6 +623,17 @@ def finish_model_figure(fig, axes_top, axes_bottom, titles, xlabel: str, ylabel:
                       xlim=phase_xlim, ylim=phase_ylim)
     label_panels([*axes_top, *axes_bottom])
     add_paper_legend(fig, states, elements)
+    recorder = getattr(fig, "_amoc_panels", None)
+    if recorder is not None:
+        recorder.finish = {
+            "titles": [str(title) for title in titles],
+            "xlabel": xlabel, "ylabel": ylabel,
+            "states": [[label, key if isinstance(key, str) else list(key)]
+                       for label, key in states],
+            "elements": [element if isinstance(element, str) else list(element)
+                         for element in elements],
+            "phase_tick_step": phase_tick_step, "time_max": time_max,
+        }
 
 
 # ---------------------------------------------------------------------------
@@ -707,12 +780,19 @@ def section_colorbar(fig, mappable, cax, label: str, ticks=None):
 
 
 def save_paper_figure(fig, path, *, dpi: int = 300) -> tuple[Path, Path]:
-    """Write *path* as PNG (the manuscript asset) and a vector PDF beside it."""
+    """Write *path* as PNG (the manuscript asset) and a vector PDF beside it.
+
+    A model figure (made with :func:`make_paper_figure` and completed with
+    :func:`finish_model_figure`) also gets its panel record, "<name>.panels.npz".
+    """
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     png, pdf = path.with_suffix(".png"), path.with_suffix(".pdf")
     fig.savefig(png, dpi=dpi)
     fig.savefig(pdf)
+    record = write_panel_record(fig, png)
+    if record is not None:
+        print(f"Panel record saved: {record}")
     return png, pdf
 
 
@@ -722,3 +802,233 @@ def savefig_pdf(fig, path) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(path, format="pdf")
     print(f"Figure saved: {path}")
+
+
+# ---------------------------------------------------------------------------
+# Panel records: what a model figure draws, for the combined model figure
+# ---------------------------------------------------------------------------
+# A figure made with make_paper_figure() records every call of the drawing
+# primitives above (data, colours, line widths, markers), the labels and legend
+# passed to finish_model_figure() and, when saved, the final limits of each
+# panel. save_paper_figure() writes this record beside the PNG as
+# "<name>.panels.npz", together with the SHA256 of that PNG. The combined model
+# figure (combined_model_figure.py) redraws the four records with the same
+# primitives. It therefore shows exactly the data of the individual figures,
+# wherever each was rendered: 3-box, Boussinesq and PlaSim on the Mac,
+# CLIMBER-X on the HPC from its validated snapshots.
+
+PANEL_RECORD_FORMAT = "amoc-model-panels/1"
+PANEL_RECORD_SUFFIX = ".panels.npz"
+# Line vertices are stored as float32, and lines are thinned uniformly to at
+# most this many vertices (first and last kept), after time series are clipped
+# to the visible time range. Only the Boussinesq trajectories (every integrator
+# step, 50 001 samples) exceed it; they keep every third sample, still far
+# finer than the combined panels resolve.
+PANEL_RECORD_MAX_VERTICES = 20_000
+_LINE_KINDS = ("timeseries", "phase", "region")
+
+
+class _PanelRecorder:
+    """The primitives drawn on each panel ("top0", "bottom1", ...) of one figure."""
+
+    def __init__(self, ncols: int):
+        self.ncols = ncols
+        self.items: dict[str, list] = {}
+        self.finish: dict | None = None
+
+    def add(self, slot: str, kind: str, fields: dict) -> None:
+        self.items.setdefault(slot, []).append((kind, fields))
+
+
+def _record(ax, kind: str, **fields) -> None:
+    """Add one primitive call to the record of *ax*'s figure, if it keeps one."""
+    recorder = getattr(ax.figure, "_amoc_panels", None)
+    slot = getattr(ax, "_amoc_slot", None)
+    if recorder is None or slot is None:
+        return
+    stored = {}
+    for key, value in fields.items():
+        if key in ("x", "y", "labels"):
+            stored[key] = np.array(value, dtype=float)   # a copy: callers may reuse arrays
+        elif isinstance(value, np.generic):
+            stored[key] = value.item()
+        else:
+            stored[key] = value
+    recorder.add(slot, kind, stored)
+
+
+def _sha256(path) -> str:
+    digest = hashlib.sha256()
+    with Path(path).open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def png_pixels_sha256(path) -> str:
+    """SHA256 of a PNG's decoded RGBA pixels and size.
+
+    Unlike the file hash, it ignores PNG metadata such as the matplotlib
+    version, so identical renderings on different machines match.
+    """
+    from PIL import Image   # a matplotlib dependency
+    with Image.open(path) as image:
+        rgba = image.convert("RGBA")
+        digest = hashlib.sha256(f"{rgba.width}x{rgba.height}".encode())
+        digest.update(rgba.tobytes())
+    return digest.hexdigest()
+
+
+def _thin_line(x, y, xlim=None):
+    """Clip to *xlim* (keeping one vertex beyond each side) and thin to the vertex cap."""
+    x, y = np.asarray(x, float), np.asarray(y, float)
+    if xlim is not None and x.size:
+        inside = np.flatnonzero((x >= min(xlim)) & (x <= max(xlim)))
+        if inside.size:
+            first, last = max(inside[0] - 1, 0), min(inside[-1] + 1, x.size - 1)
+            x, y = x[first:last + 1], y[first:last + 1]
+    if x.size > PANEL_RECORD_MAX_VERTICES:
+        keep = np.arange(0, x.size, int(np.ceil(x.size / PANEL_RECORD_MAX_VERTICES)))
+        if keep[-1] != x.size - 1:
+            keep = np.append(keep, x.size - 1)
+        x, y = x[keep], y[keep]
+    return x.astype(np.float32), y.astype(np.float32)
+
+
+def _write_npz(path: Path, arrays: dict) -> None:
+    """Write an .npz archive byte-identically for identical content (fixed zip dates)."""
+    with tempfile.NamedTemporaryFile(dir=path.parent, suffix=".tmp", delete=False) as handle:
+        temporary = Path(handle.name)
+    try:
+        with zipfile.ZipFile(temporary, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+            for name, array in arrays.items():
+                buffer = io.BytesIO()
+                np.lib.format.write_array(buffer, np.asarray(array), allow_pickle=False)
+                info = zipfile.ZipInfo(f"{name}.npy", date_time=(1980, 1, 1, 0, 0, 0))
+                info.compress_type = zipfile.ZIP_DEFLATED
+                archive.writestr(info, buffer.getvalue())
+        umask = os.umask(0)
+        os.umask(umask)
+        temporary.chmod(0o666 & ~umask)   # as an ordinary new file, not 0600
+        temporary.replace(path)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
+def write_panel_record(fig, png) -> Path | None:
+    """Write the panel record of a saved model figure beside *png*.
+
+    Returns its path, or None for figures that keep no record (not made with
+    :func:`make_paper_figure` or not completed by :func:`finish_model_figure`).
+    """
+    recorder = getattr(fig, "_amoc_panels", None)
+    if recorder is None or recorder.finish is None:
+        return None
+    png = Path(png)
+    axes = {getattr(ax, "_amoc_slot", None): ax for ax in fig.axes}
+    arrays, panels = {}, {}
+
+    def store(values) -> str:
+        name = f"a{len(arrays):03d}"
+        arrays[name] = values
+        return name
+
+    for row in ("top", "bottom"):
+        for c in range(recorder.ncols):
+            slot = f"{row}{c}"
+            ax = axes[slot]
+            xlim = [float(v) for v in ax.get_xlim()]
+            ylim = [float(v) for v in ax.get_ylim()]
+            items = []
+            for kind, fields in recorder.items.get(slot, []):
+                item = {"kind": kind}
+                if kind in _LINE_KINDS:
+                    x, y = _thin_line(fields["x"], fields["y"],
+                                      xlim if kind == "timeseries" else None)
+                    item["x"], item["y"] = store(x), store(y)
+                elif kind == "basin":
+                    for key in ("x", "y", "labels"):
+                        item[key] = store(np.asarray(fields[key], float))
+                item.update({key: value for key, value in fields.items()
+                             if key not in ("x", "y", "labels")})
+                items.append(item)
+            panels[slot] = {"xlim": xlim, "ylim": ylim, "items": items}
+    meta = {
+        "format": PANEL_RECORD_FORMAT,
+        "figure": png.name,
+        "png_sha256": _sha256(png),
+        "png_pixels_sha256": png_pixels_sha256(png),
+        "matplotlib": matplotlib.__version__,
+        "ncols": recorder.ncols,
+        "max_vertices": PANEL_RECORD_MAX_VERTICES,
+        "finish": recorder.finish,
+        "panels": panels,
+    }
+    arrays["record"] = np.array(json.dumps(meta, sort_keys=True, default=str))
+    path = png.with_suffix(PANEL_RECORD_SUFFIX)
+    _write_npz(path, arrays)
+    return path
+
+
+def load_panel_record(path) -> dict:
+    """Read a panel record: ``{"meta", "arrays", "path", "sha256"}``."""
+    path = Path(path)
+    with np.load(path, allow_pickle=False) as archive:
+        meta = json.loads(archive["record"].item())
+        arrays = {name: archive[name] for name in archive.files if name != "record"}
+    if meta.get("format") != PANEL_RECORD_FORMAT:
+        raise ValueError(f"Not a {PANEL_RECORD_FORMAT} panel record: {path}")
+    return {"meta": meta, "arrays": arrays, "path": path, "sha256": _sha256(path)}
+
+
+def draw_panel_record(record: dict, axes_top, axes_bottom, *, line_scale: float = 1.0,
+                      marker_scale: float = 1.0,
+                      min_neighbourhood_pt: float | None = None) -> dict:
+    """Redraw a panel record on other axes, with the primitives above.
+
+    Each panel gets its recorded limits before anything is drawn. Line widths
+    are multiplied by *line_scale* and marker areas by *marker_scale*; colours,
+    transparency and drawing order are as recorded. State neighbourhoods
+    smaller than *min_neighbourhood_pt* on the page are drawn as rings of that
+    radius (see :func:`plot_neighbourhood`). Returns
+    ``{"neighbourhood_enlarged": bool}``.
+    """
+    meta, arrays = record["meta"], record["arrays"]
+    slots = {**{f"top{c}": ax for c, ax in enumerate(axes_top)},
+             **{f"bottom{c}": ax for c, ax in enumerate(axes_bottom)}}
+    enlarged = False
+    for slot, ax in slots.items():
+        panel = meta["panels"][slot]
+        ax.set_xlim(*panel["xlim"])
+        ax.set_ylim(*panel["ylim"])
+        for item in panel["items"]:
+            kind = item["kind"]
+            lw = item.get("lw", 1.0) * line_scale
+            if kind == "timeseries":
+                plot_amoc_timeseries(ax, arrays[item["x"]], arrays[item["y"]], item["color"],
+                                     lw=lw, alpha=item["alpha"], zorder=item["zorder"])
+            elif kind == "equilibrium":
+                plot_equilibrium_level(ax, item["value"], item["color"], lw=lw)
+            elif kind == "basin":
+                plot_basin_map(ax, arrays[item["x"]], arrays[item["y"]], arrays[item["labels"]],
+                               item["fills"], outline=item["outline"],
+                               outline_lw=item["outline_lw"] * line_scale)
+            elif kind == "phase":
+                plot_phase_trajectory(ax, arrays[item["x"]], arrays[item["y"]], item["color"],
+                                      lw=lw, alpha=item["alpha"], start=item["start"],
+                                      zorder=item["zorder"],
+                                      ic_size=item["ic_size"] * marker_scale,
+                                      ic_edge_lw=item["ic_edge_lw"] * line_scale)
+            elif kind == "neighbourhood":
+                line = plot_neighbourhood(ax, item["centre"], item["radius"], item["color"],
+                                          zorder=item["zorder"], lw=lw,
+                                          min_radius_pt=min_neighbourhood_pt)
+                enlarged |= line.enlarged
+            elif kind == "region":
+                plot_region_outline(ax, arrays[item["x"]], arrays[item["y"]], item["color"],
+                                    zorder=item["zorder"], lw=lw)
+            else:
+                raise ValueError(f"Unknown panel record item: {kind}")
+        ax.set_xlim(*panel["xlim"])
+        ax.set_ylim(*panel["ylim"])
+    return {"neighbourhood_enlarged": enlarged}

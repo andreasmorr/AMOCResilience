@@ -1,0 +1,59 @@
+{
+  "figure": "combined_model_figure.png",
+  "layout": "rows: models; columns: AMOC at lower/higher CO2, salinity plane at lower/higher CO2",
+  "line_scale": 0.7,
+  "marker_area_scale": 0.5,
+  "neighbourhoods_enlarged_to_pt": 1.8,
+  "models": {
+    "3-box": {
+      "panel_record": "/Users/andreasmorr/Projects/AMOCResilience/AMOCBox/plots/amocbox_paper.panels.npz",
+      "panel_record_sha256": "4442c806310a15b97d2dfad49f6cd279d85d9f7edc0ac26e4083045dd204f3d4",
+      "model_figure": "/Users/andreasmorr/Projects/AMOCResilience/AMOCBox/plots/amocbox_paper.png",
+      "model_figure_pixels_sha256": "0a037bb82ab296c6e98742c354b1b9cf7ca3edc2d7eb0a10f6c455bc9f0e39e8",
+      "rendered_with_matplotlib": "3.10.9",
+      "co2_titles": [
+        "CO$_2$ = 280 ppm",
+        "CO$_2$ = 448 ppm"
+      ]
+    },
+    "Boussinesq": {
+      "panel_record": "/Users/andreasmorr/Projects/AMOCResilience/AMOCBoussinesq/plots/paper/boussinesq_paper.panels.npz",
+      "panel_record_sha256": "0ec33df1ebf3ef6d0e30b7f6e1577ce3989ff0a4a016a916c997b49b3d24a662",
+      "model_figure": "/Users/andreasmorr/Projects/AMOCResilience/AMOCBoussinesq/plots/paper/boussinesq_paper.png",
+      "model_figure_pixels_sha256": "df7f739402687231735d70a447e066402f78f2a204f5475d1895a7629198b6ab",
+      "rendered_with_matplotlib": "3.10.9",
+      "co2_titles": [
+        "CO$_2$ = 280 ppm",
+        "CO$_2$ = 683 ppm"
+      ]
+    },
+    "CLIMBER-X": {
+      "panel_record": "/Users/andreasmorr/Projects/AMOCResilience/AMOCClimberX/plots/climberx_paper.panels.npz",
+      "panel_record_sha256": "53ab41f5ff1c3af6677319ec7a2421729461740fa7d109716165537fd30ccb63",
+      "model_figure": "/Users/andreasmorr/Projects/AMOCResilience/AMOCClimberX/plots/climberx_paper.png",
+      "model_figure_pixels_sha256": "4dd44a98c312806553427d893feef04055f9efbc51b546aebd7c1796ecf96aef",
+      "rendered_with_matplotlib": "3.9.4",
+      "co2_titles": [
+        "CO$_2$ = 285 ppm",
+        "CO$_2$ = 430 ppm"
+      ]
+    },
+    "PlaSim-LSG": {
+      "panel_record": "/Users/andreasmorr/Projects/AMOCResilience/AMOCPlaSim/plots/plasim_paper.panels.npz",
+      "panel_record_sha256": "e347bcc088af054b4c075ec2d9dcd3c10dc5b1033970ab328adf9c434a8cd847",
+      "model_figure": "/Users/andreasmorr/Projects/AMOCResilience/AMOCPlaSim/plots/plasim_paper.png",
+      "model_figure_pixels_sha256": "410ada608fafd3ebf1a9ed8163bc8a946429cc3e39facbd53655b9a6d40aab7b",
+      "rendered_with_matplotlib": "3.10.9",
+      "co2_titles": [
+        "CO$_2$ = 285 ppm",
+        "CO$_2$ = 360 ppm"
+      ]
+    }
+  },
+  "script_sha256": "f9701a2c734683d4bfaa3eb22018f593144c95f03cb64b0884f1a60465888cc0",
+  "style_sha256": "2d51efdeaed38abe4ea47f460055d048d2fdbfb553d0c457d134058338d1a179",
+  "outputs": {
+    "combined_model_figure.png": "41ecbfd7f3a589c5a6fd3adbaa83a0688d19b72e1005d2a842a5859878eb56bb",
+    "combined_model_figure.pdf": "5acd08ae79f9177e4d86177166fa609345914d74d5d070e44bae7975e9549352"
+  }
+}

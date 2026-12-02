@@ -24,6 +24,9 @@ main_diff.pdf
 plots/*
 !plots/synthesis_figure.png
 !plots/perturbations_overview.png
+!plots/combined_model_figure.png
+!plots/combined_model_figure.pdf
+!plots/combined_model_figure.json
 
 # Keep the synthesis vector figure and input/provisional-result provenance.
 !plots/synthesis_figure.pdf

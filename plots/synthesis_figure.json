@@ -5,7 +5,7 @@
     "/Users/andreasmorr/Projects/AMOCResilience/AMOCPlaSim/data/results/resilience_metrics.csv": "95c8257b92d1cb1fd013132258278d42dafddf8874196a4c713942a427fbc653",
     "/Users/andreasmorr/Projects/AMOCResilience/AMOCBoussinesq/data/paper/resilience_vs_gamma_boussinesq.csv": "6fdb3e637014c15f1a070be158dfc51cc85a9f69208ea2b264a904d76722aade",
     "/Users/andreasmorr/Projects/AMOCResilience/AMOCClimberX/results/deep_readout/resilience_final5000_20261128/resilience_metrics.csv": "164238881421cac3ca9a85c3c9e3214e1f35410a7f8f08bc9570f5c8150e4d2e",
-    "/Users/andreasmorr/Projects/AMOCResilience/amoc_plot_style.py": "440ebdef834fc284c75fd9b778720a566a0005b8393a468e088b77100c3e6c24",
+    "/Users/andreasmorr/Projects/AMOCResilience/amoc_plot_style.py": "2d51efdeaed38abe4ea47f460055d048d2fdbfb553d0c457d134058338d1a179",
     "/Users/andreasmorr/Projects/AMOCResilience/AMOCBox/data/paper/attractors_280ppm.csv": "ab25982294df6e0055b17e96cf8d56afaf9803bb7bdc10521e459495aacd7e4a",
     "/Users/andreasmorr/Projects/AMOCResilience/AMOCBox/data/paper/attractors_294ppm.csv": "851f4bc261b0d44ade8502bcef47e3243505aeb44a64b09a785f117ea73c7848",
     "/Users/andreasmorr/Projects/AMOCResilience/AMOCBox/data/paper/attractors_308ppm.csv": "60c12c5e2a653bd4c3811902fb62930dab36399888ab37c7e463e730a01c49b2",
@@ -61,7 +61,7 @@
     "/Users/andreasmorr/Projects/AMOCResilience/AMOCClimberX/results/deep_readout/resilience_final5000_20261128/analysis_metadata.json": "60bf3e9a749c9f2e3e5a69757401f3595f4cd77023be5dc770bfb9ce80a96cbe",
     "/Users/andreasmorr/Projects/AMOCResilience/AMOCClimberX/results/deep_readout/resilience_final5000_20261128/run_returns.csv": "1e3027f8d2080ebc7f6e1adb32a6d1b339d639d049d8cba855db4ebf679e72eb"
   },
-  "plot_script_sha256": "242d00b29b93c60a52213549d9ed6f8451982dd825c2840a5941778cf4ca53a0",
+  "plot_script_sha256": "ffcc0bdcd237ef0e37cdcdbe9b1e6981bac5cff785cc609b231e330b27201ba2",
   "box_experiment": {
     "run_id": "grid100_basins_20261201",
     "package_versions": {
@@ -70,7 +70,7 @@
     },
     "provenance": "/Users/andreasmorr/Projects/AMOCResilience/AMOCBox/data/paper/provenance.json"
   },
-  "layout": "2-column, 3-row panels in the shared paper design (amoc_plot_style.py); panel labels outside the axes, model legend below",
+  "layout": "2 rows x 3 columns on one CO2 axis, lettered down the columns: (a, b) on-state equilibrium, (c, d) return time scales, (e, f) basin geometry; shared paper design (amoc_plot_style.py), panel labels outside the axes, model legend below",
   "boussinesq_units": "Converted paper values share the existing axes; native values retained in input CSV",
   "boussinesq_conversion_provenance": "/Users/andreasmorr/Projects/AMOCResilience/AMOCBoussinesq/data/paper/resilience_vs_gamma_boussinesq.json",
   "boussinesq_transport_mapping": {
@@ -87,7 +87,7 @@
     "caveat": "Empirical amplitude normalization; modern observations do not calibrate a preindustrial state or all physical model parameters",
     "full_dimensional_calibration": false
   },
-  "amoc_endpoint_circles": {
+  "amoc_endpoint_crosses": {
     "3-box": "Last plotted ON point approaching the AMOC-on bifurcation",
     "Boussinesq": "Last verified stable ON state; not a certified bifurcation"
   },

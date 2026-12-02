@@ -19,13 +19,14 @@ names, and hash-locked sources remain for compatibility and reproducibility.
 | `AMOCBoussinesq/` | Latitude-depth model, certified equilibria, perturbation and local-response experiments |
 | `AMOCClimberX/` | CLIMBER-X experiment setup, HPC workflows, and analysis |
 | `AMOCPlaSim/` | Analysis of existing PlaSim-LSG edge-track and equilibrium output |
-| `paper/` | Independent manuscript repository: `main.tex`, `SI.tex`, bibliography, eight figures |
+| `paper/` | Independent manuscript repository: `main.tex`, `SI.tex`, bibliography, figures |
 | `amoc_plot_style.py` | Shared plotting style |
 | `paper_figures.py` | Explicit paper-figure registry, publication helper, synchronization and checks |
 | `synthesis_figure.py` | Cross-model resilience figure and input-hash provenance |
+| `combined_model_figure.py` | The four model figures in one figure, redrawn from their panel records |
 | `plotting_perturbations.py` | Cross-model perturbation/readout geometry figure |
 | `basin_mask_5x5.nc` | Basin mask required by the geometry figure |
-| `plots/` | Local outputs of the two cross-model plotters |
+| `plots/` | Local outputs of the cross-model plotters |
 
 Use each model's `PAPERINFO.md` as the source of truth for methods and metric
 interpretation. Reproduction commands and data requirements are in its README.
@@ -72,7 +73,17 @@ python AMOCBoussinesq/scripts/plot_equilibria.py
 python AMOCClimberX/plotting_si_states.py
 python synthesis_figure.py
 python plotting_perturbations.py
+python combined_model_figure.py
 ```
+
+The combined model figure shows the four model figures as the rows of one
+page-width figure. Each model figure writes a panel record beside its PNG
+(`*.panels.npz`): everything it draws, its panel limits and a hash of the PNG
+pixels. `combined_model_figure.py` redraws the four records with the same
+drawing functions and refuses a record that does not match the figure beside
+it. It thus needs no model data, and the CLIMBER-X record comes from `foote`
+with the CLIMBER-X figure. Run it after the CLIMBER-X figure has been
+regenerated on `foote`, which also fetches the record.
 
 Each canonical plot saves to its original plotting directory and also copies
 the exact asset used by the manuscript into `paper/figures/`. Local alternate
@@ -90,7 +101,7 @@ fields. Refresh that extract from the Mac with
 `bash AMOCClimberX/scripts/fetch_si_states_from_foote.sh` (read-only on
 `foote`) before running `plotting_si_states.py`.
 
-After retrieving remote figure outputs, refresh all eight paper copies:
+After retrieving remote figure outputs, refresh all nine paper copies:
 
 ```sh
 python paper_figures.py sync
