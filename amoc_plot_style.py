@@ -660,10 +660,11 @@ COL_SECTION_MARK = "#1A1A1A"           # the 26° N readout section
 LS_SECTION_MARK  = (0, (1.0, 1.6))
 LW_SECTION_MARK  = 0.7
 
-# Colour maps: overturning in the state colours (northern sinking blue, as
-# COL_ON; reversed red, as COL_OFF), salinity sequential, anomalies diverging
-# brown (saltier) / green (fresher), all safe for colour-vision deficiencies.
-CMAP_STREAMFUNCTION = "RdBu"
+# Colour maps: overturning in the customary AMOC convention (clockwise, i.e.
+# northern sinking, red; anticlockwise blue), salinity sequential, anomalies
+# diverging brown (saltier) / green (fresher), all safe for colour-vision
+# deficiencies.
+CMAP_STREAMFUNCTION = "RdBu_r"
 CMAP_SALINITY       = "viridis"
 CMAP_ANOMALY        = "BrBG_r"
 
@@ -736,24 +737,27 @@ def fill_section(ax, x, z, field, levels, cmap, **kwargs):
 
 
 def draw_streamlines(ax, x, z, psi, step: float, *, limit: float | None = None,
-                     zero: bool = False):
+                     zero: bool = False, color: str = COL_CONTOUR,
+                     linewidth: float = LW_CONTOUR):
     """Streamfunction contours every *step*: positive solid, negative dashed.
 
     The zero contour is drawn only on request, and only inside the domain, so it
     marks a separating streamline rather than tracing the closed boundary.
+    *color* and *linewidth* default to the shared section style; a figure whose
+    filled field is dark (e.g. salinity) can pass stronger values.
     """
     psi = np.ma.masked_invalid(np.asarray(psi, float))
     limit = float(np.nanmax(np.abs(psi))) if limit is None else limit
     levels = np.arange(step, limit + step / 2, step)
     if levels.size:
-        ax.contour(x, z, psi, levels=levels, colors=COL_CONTOUR, linewidths=LW_CONTOUR,
+        ax.contour(x, z, psi, levels=levels, colors=color, linewidths=linewidth,
                    linestyles="solid")
-        ax.contour(x, z, psi, levels=-levels[::-1], colors=COL_CONTOUR,
-                   linewidths=LW_CONTOUR, linestyles=[LS_CONTOUR_NEG])
+        ax.contour(x, z, psi, levels=-levels[::-1], colors=color,
+                   linewidths=linewidth, linestyles=[LS_CONTOUR_NEG])
     if zero:
         inner = psi[1:-1, 1:-1]
         ax.contour(np.asarray(x)[1:-1], np.asarray(z)[1:-1], inner, levels=[0.0],
-                   colors=COL_CONTOUR, linewidths=LW_CONTOUR * 1.5, linestyles="solid")
+                   colors=color, linewidths=linewidth * 1.5, linestyles="solid")
 
 
 def mark_section(ax, latitude: float = 26.0):

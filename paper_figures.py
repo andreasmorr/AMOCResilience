@@ -24,6 +24,7 @@ FIGURES = {
     "combined_model_figure.png": "plots/combined_model_figure.png",
     "boussinesq_equilibria.pdf": "AMOCBoussinesq/plots/paper/boussinesq_equilibria.pdf",
     "climberx_si_states.pdf": "AMOCClimberX/plots/climberx_si_states.pdf",
+    "convergence_time_spread.pdf": "plots/convergence_time_spread.pdf",
 }
 
 
